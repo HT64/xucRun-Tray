@@ -1,0 +1,105 @@
+# Purpose: Builds and packages public xucRun Tray against its pinned public xucRun revision.
+name: xucRun Tray CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration:
+          - Debug
+          - Release
+
+    steps:
+      - name: Check out Tray
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: xucRun-Tray
+
+      - name: Read pinned xucRun dependency
+        id: core_dependency
+        shell: powershell
+        working-directory: xucRun-Tray
+        run: |
+          $dependency = Get-Content -LiteralPath .\Dependencies.json -Raw |
+            ConvertFrom-Json
+          if ($dependency.schemaVersion -ne 1 -or
+              $dependency.core.repository -ne 'HT64/xucRun' -or
+              $dependency.core.commit -notmatch '^[0-9a-f]{40}$') {
+            throw 'Dependencies.json does not contain a valid xucRun dependency.'
+          }
+          $utf8 = [Text.UTF8Encoding]::new($false)
+          [IO.File]::AppendAllText(
+            $env:GITHUB_OUTPUT,
+            "repository=$($dependency.core.repository)`n",
+            $utf8)
+          [IO.File]::AppendAllText(
+            $env:GITHUB_OUTPUT,
+            "commit=$($dependency.core.commit)`n",
+            $utf8)
+
+      - name: Check out pinned xucRun
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: ${{ steps.core_dependency.outputs.repository }}
+          ref: ${{ steps.core_dependency.outputs.commit }}
+          path: xucRun-Core
+
+      - name: Configure MSBuild
+        uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+
+      - name: Verify Tray boundary
+        shell: powershell
+        working-directory: xucRun-Tray
+        run: .\Test-TrayArchitecture.ps1
+
+      - name: Build Tray
+        shell: powershell
+        working-directory: xucRun-Tray
+        run: |
+          msbuild.exe .\XUCRun-Tray.sln `
+            /t:Build `
+            /p:Configuration=${{ matrix.configuration }} `
+            /p:Platform=x64 `
+            /m `
+            /nologo `
+            /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) {
+            throw "Tray build failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Create exact Tray package
+        shell: powershell
+        working-directory: xucRun-Tray
+        run: |
+          .\New-xucRunTray-Package.ps1 `
+            -Configuration ${{ matrix.configuration }}
+
+      - name: Verify Tray add-on package
+        shell: powershell
+        working-directory: xucRun-Tray
+        run: |
+          .\Test-TrayAddonPackage.ps1 `
+            -Configuration ${{ matrix.configuration }}
+
+      - name: Upload unsigned Tray package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: xucRun-Tray-${{ matrix.configuration }}-unsigned
+          path: xucRun-Tray/artifacts/Package/${{ matrix.configuration }}
+          if-no-files-found: error
+          retention-days: 7
