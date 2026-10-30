@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Purpose: Builds the optional Tray status and control executable. -->
+<!--
+  Purpose: Builds the optional Tray status and control executable.
+  Approach: Compiles native Tray sources, links pinned Core projects and resources, and optionally signs Release output.
+-->
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -116,7 +119,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>false</GenerateDebugInformation>
-      <AdditionalDependencies>Shell32.lib;Advapi32.lib;Credui.lib;Netapi32.lib;Bcrypt.lib;Crypt32.lib;Wintrust.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Shell32.lib;Advapi32.lib;Credui.lib;Netapi32.lib;Bcrypt.lib;Crypt32.lib;Wintrust.lib;Wtsapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <UACExecutionLevel>AsInvoker</UACExecutionLevel>
       <ControlFlowGuard>Guard</ControlFlowGuard>
       <CETCompat>true</CETCompat>
@@ -148,7 +151,7 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>false</GenerateDebugInformation>
-      <AdditionalDependencies>Shell32.lib;Advapi32.lib;Credui.lib;Netapi32.lib;Bcrypt.lib;Crypt32.lib;Wintrust.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Shell32.lib;Advapi32.lib;Credui.lib;Netapi32.lib;Bcrypt.lib;Crypt32.lib;Wintrust.lib;Wtsapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <UACExecutionLevel>AsInvoker</UACExecutionLevel>
       <ControlFlowGuard>Guard</ControlFlowGuard>
       <CETCompat>true</CETCompat>
