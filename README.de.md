@@ -85,6 +85,8 @@ unbeaufsichtigte Rechteerhöhung, zentrale Rechteverwaltung oder Systeme mit erh
 
 ![Grafischer xucRun-Tray-Installer](docs/de/images/installer.png)
 
+Für die Installation und Deinstallation ist Windows PowerShell 5.1 erforderlich. Andere
+PowerShell-Versionen sind kein Ersatz.
 Die [Installationsanleitung](docs/de/INSTALLATION.md) beschreibt Paketinhalt und -prüfung, lokale
 Signierung, grafische Installation, Reparatur, Aktualisierung und Deinstallation. Ist die normale
 Deinstallation nicht verfügbar, gilt die Anleitung zur
@@ -116,7 +118,8 @@ Die Farbe des Symbols fasst den aktuellen Zustand zusammen:
 - Ein graues Symbol zeigt an, dass der Brokerdienst nicht läuft, deaktiviert ist oder noch nicht
   verfügbar ist.
 - Ein rotes Symbol weist auf eine gestörte Brokerkommunikation oder auf mindestens ein sichtbares
-  Hauptfenster eines verfolgten erhöhten Prozesses hin.
+  Hauptfenster eines verfolgten erhöhten Prozesses hin. Es erscheint auch, wenn der Broker erhöhte
+  Prozesse meldet, Tray deren Liste aber nicht abrufen kann.
 - Bei funktionierender Brokerkommunikation pulsiert das rote Symbol einmal pro Sekunde, wenn
   mindestens ein sichtbares Hauptfenster zu einem Prozess mit wirksamer
   Identität `NT SERVICE\TrustedInstaller` gehört. Fenster gewöhnlicher erhöhter Prozesse und
@@ -124,11 +127,10 @@ Die Farbe des Symbols fasst den aktuellen Zustand zusammen:
 
 Ein rotes Symbol ist daher nicht immer ein Fehlerhinweis.
 
-Bei funktionierender Brokerkommunikation dient das rote Symbol als direkt sichtbarer Hinweis
-darauf, dass noch mindestens ein sichtbares Hauptfenster eines verfolgten erhöhten Prozesses
-geöffnet ist. So bleiben auch erhöhte Anwendungen erkennbar, deren Fenster von anderen Fenstern
-verdeckt sind. Das ist besonders hilfreich, wenn aus einem erhöhten Prozess weitere Anwendungen
-gestartet wurden, da diese ebenfalls im erhöhten Sicherheitskontext ausgeführt werden können.
+Bei verfügbarer Prozessliste macht das rote Symbol erhöhte Anwendungen auch dann erkennbar, wenn
+ihre sichtbaren Hauptfenster von anderen Fenstern verdeckt sind. Das ist besonders hilfreich, wenn
+aus einem erhöhten Prozess weitere Anwendungen gestartet wurden, da diese ebenfalls im erhöhten
+Sicherheitskontext ausgeführt werden können.
 Die pulsierende TrustedInstaller-Anzeige folgt validierten Kindprozessen, solange sie die wirksame
 TrustedInstaller-Identität behalten und ein sichtbares Hauptfenster besitzen.
 
@@ -175,9 +177,10 @@ und können vom Menü aus nicht hervorgeholt werden.
 
 ![Verfolgte erhöhte Prozesse und ihre Fenster](docs/de/images/elevated-processes.png)
 
-Nicht verfügbare Aktionen sind deaktiviert. Änderungen an Anmeldedaten, Freigaben oder dem
-Dienstzustand erfordern weiterhin die von xucRun und Windows vorgesehenen Berechtigungen und
-Bestätigungen.
+Nicht verfügbare Aktionen sind deaktiviert. Änderungen an Anmeldedaten und Freigaben erfordern die
+von xucRun und Windows vorgesehenen Berechtigungen und Bestätigungen. **Dienst deaktivieren** fragt
+nach, bevor der xucRun-Dienst für alle Benutzer deaktiviert wird. Das Deaktivieren erfordert keine
+Administratorrechte, das erneute Aktivieren hingegen schon.
 
 Die Sprachwahl ändert die computerweite xucRun-Konfiguration. **Automatisch** folgt der
 Windows-Anzeigesprache des jeweiligen Benutzers und verwendet bei einer deutschen Anzeigesprache

@@ -451,6 +451,7 @@ namespace xucrun::broker_status
 			bool& trustedInstallerWindowActive,
 			bool& trustedInstallerBlinkLarge)
 		{
+			static bool trackedProcessListUnavailable = false;
 			serviceState = QueryBrokerServiceState();
 			if (serviceState.status != BrokerServiceStatus::Running)
 			{
@@ -459,6 +460,7 @@ namespace xucrun::broker_status
 				brokerCommunicationAvailable = false;
 				brokerVersion = {};
 				trackedProcesses.clear();
+				trackedProcessListUnavailable = false;
 				statusIcons.clear();
 				statusIconListAvailable = false;
 				registeredStatusIconBrokerProcessId = 0;
@@ -474,6 +476,7 @@ namespace xucrun::broker_status
 					brokerVersion = health.brokerVersion;
 					elevatedProcessCount = health.elevatedProcessCount;
 					trackedProcesses.clear();
+					trackedProcessListUnavailable = elevatedProcessCount != 0;
 					statusIcons.clear();
 					statusIconListAvailable = false;
 					broker::StatusIconListRequest iconRequest;
@@ -532,6 +535,7 @@ namespace xucrun::broker_status
 								response.result.status == broker::CredentialListStatus::Succeeded)
 							{
 								trackedProcesses = response.result.entries;
+								trackedProcessListUnavailable = false;
 							}
 						}
 					}
@@ -547,6 +551,7 @@ namespace xucrun::broker_status
 						brokerCommunicationAvailable = false;
 						brokerVersion = {};
 						trackedProcesses.clear();
+						trackedProcessListUnavailable = false;
 						statusIcons.clear();
 						registeredStatusIconBrokerProcessId = 0;
 					}
@@ -566,7 +571,7 @@ namespace xucrun::broker_status
 			else if (advanceTrustedInstallerBlink)
 				trustedInstallerBlinkLarge = !trustedInstallerBlinkLarge;
 			const bool showElevatedProcessWarning =
-				processWindowState.anyVisible;
+				processWindowState.anyVisible || trackedProcessListUnavailable;
 			const bool showLargeElevatedProcessWarning =
 				trustedInstallerWindowActive && trustedInstallerBlinkLarge;
 			const bool otherStatusIconAvailable = statusIconListAvailable &&
@@ -721,6 +726,11 @@ namespace xucrun::broker_status
 						}
 						else if (serviceState.status == BrokerServiceStatus::Running)
 						{
+							if (ui::ShowMessageBox(window,
+								localization::GetText(localization::TrayTextId::BrokerDisableConfirm),
+								broker::ProductName, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 |
+									MB_SETFOREGROUND | MB_TOPMOST) != IDYES)
+								return 0;
 							broker::BrokerStopRequest request;
 							request.requestId = broker::GenerateBrokerRequestId();
 							request.action = broker::BrokerServiceControlAction::Disable;

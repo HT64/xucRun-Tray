@@ -5,7 +5,29 @@
 This changelog covers only changes relevant to users of xucRun Tray. Internal development and
 publication processes are not listed.
 
-## [Unreleased]
+## [0.9.1.9] - 2026-11-28
+
+This maintenance release focuses on hardening existing features and clarifying the related
+security guidance. It introduces no new features.
+
+### Changed
+
+- xucRun Tray 0.9.1.9 requires xucRun Core 0.9.1.9.
+- Disabling the xucRun service for all users now requires confirmation in the Tray menu.
+- The installation guide now states that installation and removal require Windows PowerShell 5.1.
+  Other PowerShell versions are not a substitute.
+
+### Fixed
+
+- The Tray icon stays red if the broker reports elevated processes but their list cannot be retrieved.
+
+### Security
+
+- Uninstalling from Windows settings uses Windows PowerShell directly from the system
+  directory rather than looking it up by name.
+- Tray applies its process protections earlier at startup, before loading language resources.
+- Temporary files and subdirectories extracted by the installer inherit permissions from the
+  protected extraction directory.
 
 ## [0.9.1.8] - 2026-11-14
 
@@ -134,7 +156,7 @@ and xucRun Tray to this version is recommended.
 
 - This is the initial public release of xucRun Tray.
 
-[Unreleased]: https://github.com/HT64/xucRun-Tray/compare/v0.9.1.8...HEAD
+[0.9.1.9]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.9
 [0.9.1.8]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.8
 [0.9.1.7]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.7
 [0.9.1.6]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.6

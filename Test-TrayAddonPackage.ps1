@@ -132,7 +132,7 @@ $graphicalInstaller = [IO.File]::ReadAllText(
 foreach ($requiredContract in @(
     'InstallDate',
     'InstallTimestampUtc',
-    '$installationContractVersion = 3',
+    '$installationContractVersion = 4',
     'InstallationContractVersion'
 )) {
     if (-not $machineInstaller.Contains($requiredContract)) {

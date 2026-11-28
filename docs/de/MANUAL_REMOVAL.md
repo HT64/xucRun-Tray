@@ -158,12 +158,12 @@ Prüfen Sie nach einem Abbruch oder Fehler folgende normalerweise automatisch en
 
 - `%ProgramFiles%\xucRun\.xucRun-Tray-staging-<32 hexadezimale Zeichen>`;
 - `%ProgramFiles%\xucRun\.xucRun-Tray-backup-<32 hexadezimale Zeichen>`;
-- `%ProgramData%\xucRun-Tray-Installer-<32 hexadezimale Zeichen>`;
+- `%ProgramData%\xucRun-Tray-Installer-{GUID}` (GUID mit Bindestrichen und geschweiften Klammern);
 - `%TEMP%\xucRun-Tray-Installer.log` des Kontos, das den grafischen Installer gestartet hat.
 
-Vor dem Löschen eines einzelnen Bereitstellungs- oder Sicherungsverzeichnisses:
+Vor dem Löschen eines einzelnen Bereitstellungs-, Sicherungs- oder Entpackverzeichnisses:
 
-1. Prüfen Sie den vollständigen Namen einschließlich der 32 hexadezimalen Zeichen.
+1. Prüfen Sie, ob der vollständige Name dem jeweiligen oben angegebenen Muster entspricht.
 2. Prüfen Sie, dass es ausschließlich Tray-Dateien des abgebrochenen Vorgangs enthält.
 3. Stellen Sie sicher, dass kein Installer mehr läuft.
 

@@ -82,6 +82,8 @@ protection.
 
 ![xucRun Tray graphical installer](docs/en/images/installer.png)
 
+Windows PowerShell 5.1 is required for installation and uninstallation. Other PowerShell versions
+are not a substitute.
 The [installation guide](docs/en/INSTALLATION.md) describes package contents and verification,
 local signing, graphical installation, repair, update, and uninstallation. If normal
 uninstallation is unavailable, follow the [manual removal guide](docs/en/MANUAL_REMOVAL.md).
@@ -109,8 +111,9 @@ The icon color summarizes the current state:
 - The normal icon color indicates that the broker service is running, communication is working,
   and no visible main window of an elevated process tracked by xucRun is open.
 - A gray icon indicates that the broker service is stopped, disabled, or not yet available.
-- A red icon indicates disrupted broker communication or at least one visible main window
-  belonging to a tracked elevated process.
+- A red icon indicates disrupted broker communication, at least one visible main window
+  belonging to a tracked elevated process, or that the broker reports elevated processes but
+  Tray could not retrieve their list.
 - While broker communication is working, the red icon pulses once per second if at least one
   visible main window belongs to a process with an effective
   `NT SERVICE\TrustedInstaller` identity. Ordinary elevated and LocalSystem process windows keep
@@ -118,9 +121,8 @@ The icon color summarizes the current state:
 
 A red icon therefore does not always indicate an error.
 
-When broker communication is working, the red icon provides an immediately visible indication
-that at least one visible main window belonging to a tracked elevated process is still open. This
-keeps elevated applications recognizable even when their windows are hidden behind other windows.
+When the process list is available, the red icon makes elevated applications recognizable even
+when their visible main windows are obscured by other windows.
 It is particularly useful when additional applications have been started from an elevated process,
 because they may also run in the elevated security context.
 The pulsing TrustedInstaller indication follows validated child processes as long as they retain
@@ -167,8 +169,10 @@ instead. Processes without a suitable visible window appear as grayed-out entrie
 
 ![Tracked elevated processes and their windows](docs/en/images/elevated-processes.png)
 
-Unavailable actions are disabled. Operations that change credentials, approvals, or service state
-still require the permissions and confirmations enforced by xucRun and Windows.
+Unavailable actions are disabled. Changes to credentials and approvals require the permissions
+and confirmations enforced by xucRun and Windows. **Disable service** asks for confirmation
+before disabling the xucRun service for all users. Disabling does not require administrator
+rights; enabling the service again does.
 
 The language selection changes the machine-wide xucRun configuration. **Automatic** follows each
 user's Windows display language, using German for a German display language and English otherwise.

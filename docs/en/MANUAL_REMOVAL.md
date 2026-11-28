@@ -154,12 +154,12 @@ automatically:
 
 - `%ProgramFiles%\xucRun\.xucRun-Tray-staging-<32 hexadecimal characters>`;
 - `%ProgramFiles%\xucRun\.xucRun-Tray-backup-<32 hexadecimal characters>`;
-- `%ProgramData%\xucRun-Tray-Installer-<32 hexadecimal characters>`;
+- `%ProgramData%\xucRun-Tray-Installer-{GUID}` (a hyphenated GUID in braces);
 - `%TEMP%\xucRun-Tray-Installer.log` for the account that started the graphical installer.
 
-Before deleting an individual staging or backup directory:
+Before deleting an individual staging, backup, or extraction directory:
 
-1. verify its complete name, including the 32 hexadecimal characters;
+1. verify that its complete name matches the corresponding pattern above;
 2. verify that it contains only Tray files from the interrupted operation;
 3. ensure that no installer is still running.
 

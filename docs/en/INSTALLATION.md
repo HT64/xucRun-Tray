@@ -9,9 +9,12 @@ Approach: Guides users from a verified release package through graphical install
 ## Prerequisites
 
 - an x64 Windows system,
+- Windows PowerShell 5.1 for installation and uninstallation,
 - administrator rights,
 - a supported xucRun installation with the exact same four-part product version,
 - the valid local signing certificate configured by that xucRun installation.
+
+Other PowerShell versions are not a substitute.
 
 The Tray installer verifies the version, installation paths, and signatures and locally signs the
 Tray components with the certificate already configured by xucRun.
@@ -133,6 +136,8 @@ the newly selected signed-in user's Tray.
 
 Remove **xucRun Tray** through its separate entry under **Installed apps** before uninstalling
 xucRun or updating it to another version.
+
+Uninstalling through **Installed apps** also requires Windows PowerShell 5.1.
 
 Alternatively, start uninstallation directly through the installed script:
 

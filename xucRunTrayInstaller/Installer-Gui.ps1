@@ -144,7 +144,6 @@ $texts = @{
         LicenseTab = 'Lizenz'
         LicenseIntroduction = 'xucRun Tray ist Open Source und steht unter der Apache License 2.0. Der vollständige Lizenztext und die Urheberhinweise werden unten angezeigt.'
         Acknowledgment = 'Ich stimme den Lizenzbedingungen zu und habe die Sicherheitshinweise verstanden.'
-        StatusNotice = 'xucRun Tray wird aktiv gepflegt.'
         SecurityNotice = @'
 xucRun Tray zeigt Statusinformationen an und ruft vorhandene Verwaltungsfunktionen von xucRun auf. Es erweitert weder die Berechtigungen von xucRun noch ersetzt es dessen Sicherheitsmechanismen. Aus den angezeigten Informationen lässt sich keine Garantie für die Sicherheit des Systems, der Anmeldedaten oder gestarteter Programme ableiten. Für den vollständigen Einsatzbereich, die Schutzmechanismen, Einsatzgrenzen und verbleibenden Risiken gilt das Sicherheitsmodell von xucRun.
 '@
@@ -209,7 +208,6 @@ unverändert geblieben sind.
         LicenseTab = 'License'
         LicenseIntroduction = 'xucRun Tray is open source and is licensed under the Apache License 2.0. The complete license text and attribution notices are shown below.'
         Acknowledgment = 'I agree to the license terms and understand the security information.'
-        StatusNotice = 'xucRun Tray is actively maintained.'
         SecurityNotice = @'
 xucRun Tray displays status information and invokes existing xucRun management functions. It neither extends xucRun's permissions nor replaces its security mechanisms. The displayed information does not guarantee the security of the system, credentials, or launched programs. For the complete intended use, safeguards, operating limits, and remaining risks, follow the xucRun security model.
 '@
@@ -820,8 +818,7 @@ function Update-Language {
     $installedTray.Text = Get-InstalledTrayText
     $userLabel.Text = $t.User
     $details.Text = ($t.Details.Trim() -replace "`r?`n", "`r`n")
-    $securityDetails.Text = (($t.StatusNotice.Trim() + "`r`n`r`n" +
-        $t.SecurityNotice.Trim()) -replace "`r?`n", "`r`n")
+    $securityDetails.Text = ($t.SecurityNotice.Trim() -replace "`r?`n", "`r`n")
     $readmeLink.Text = $t.ReadmeLink
     $acknowledgment.Text = $t.Acknowledgment
     $status.Text = $t.Ready

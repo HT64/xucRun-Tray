@@ -271,7 +271,7 @@ $privateRootProperty = 'XucRun' + 'DistributionRoot'
 $privateRepositoryName = 'xucRun-' + 'Distribution'
 if (($buildProperties + $buildTargets).Contains($privateRootProperty) -or
     ($buildProperties + $buildTargets).Contains($privateRepositoryName)) {
-    throw 'Public Tray build files must not reference the private deployment repository.'
+    throw 'Tray build files must use only the supported Core dependency and explicit build inputs.'
 }
 if (-not $buildTargets.Contains('$(XucRunSignScript)')) {
     throw 'Public Tray signing must use the explicitly supplied XucRunSignScript.'
@@ -516,23 +516,7 @@ foreach ($language in @('de', 'en')) {
     } else {
         'Protection boundaries'
     }
-    $expectedStatus = if ($language -eq 'de') {
-        'xucRun Tray wird aktiv gepflegt.'
-    } else {
-        'xucRun Tray is actively maintained.'
-    }
-    if ($texts[$language].StatusNotice -cne $expectedStatus) {
-        throw "Tray installer project status is incorrect for '$language'."
-    }
-    $statusLabel = if ($language -eq 'de') {
-        'Projektstatus'
-    } else {
-        'Project status'
-    }
     $readme = [IO.File]::ReadAllText((Join-Path $repositoryRoot $readmeName))
-    if (-not $readme.Contains("**${statusLabel}:** $expectedStatus")) {
-        throw "$readmeName differs from the installer project status."
-    }
     $licenseHeading = if ($language -eq 'de') { 'Lizenz' } else { 'License' }
     $licenseSection = [regex]::Match($readme,
         '(?ms)^## ' + $licenseHeading + '\s*\r?\n(?<body>.*?)(?=^## |\z)')

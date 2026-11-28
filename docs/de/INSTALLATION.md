@@ -9,9 +9,12 @@ Approach: Führt vom geprüften Releasepaket über die grafische Installation bi
 ## Voraussetzungen
 
 - ein x64-Windows-System,
+- Windows PowerShell 5.1 für die Installation und Deinstallation,
 - Administratorrechte,
 - eine unterstützte xucRun-Installation mit exakt derselben vierteiligen Produktversion,
 - das von dieser xucRun-Installation eingerichtete gültige lokale Signaturzertifikat.
+
+Andere PowerShell-Versionen sind kein Ersatz.
 
 Der Tray-Installer prüft Version, Installationspfade und Signaturen und signiert die
 Tray-Komponenten lokal mit dem bereits von xucRun eingerichteten Zertifikat.
@@ -138,7 +141,8 @@ wieder.
 Entfernen Sie **xucRun Tray** über seinen eigenen Eintrag unter **Installierte Apps**, bevor xucRun
 deinstalliert oder auf eine andere Version aktualisiert wird.
 
-Alternativ kann die Deinstallation direkt über das installierte Skript gestartet werden:
+Auch die Deinstallation über **Installierte Apps** benötigt Windows PowerShell 5.1.
+Alternativ können Sie das installierte Skript direkt aufrufen:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass `
