@@ -71,6 +71,7 @@
 	IDS_MENU_SERVICE_UNAVAILABLE, "Dienst nicht verfügbar"
 	IDS_MENU_EXIT_STATUS, "Statussymbol beenden"
 	IDS_BROKER_STOP_INCOMPLETE, "Der Dienst hat die Stopanforderung angenommen, wurde aber nicht beendet.\n\n{0}"
+	IDS_BROKER_DISABLE_CONFIRM, "Den xucRun-Dienst für alle Benutzer deaktivieren? Zum erneuten Aktivieren sind Administratorrechte erforderlich."
 	IDS_BROKER_STOP_UNAVAILABLE, "Der Dienst konnte für die Stopanforderung nicht erreicht werden."
 	IDS_BROKER_STOP_IO_FAILED, "Die Stopanforderung konnte nicht vollständig übertragen werden."
 	IDS_BROKER_STOP_INVALID_RESPONSE, "Der Dienst hat eine ungültige Antwort auf die Stopanforderung gesendet."

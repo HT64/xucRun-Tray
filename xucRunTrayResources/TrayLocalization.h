@@ -81,6 +81,7 @@ namespace xucrun::localization
 		MenuExitStatus = IDS_MENU_EXIT_STATUS,
 		MenuAdministrativeStatus = IDS_MENU_ADMINISTRATIVE_STATUS,
 		BrokerStopIncomplete = IDS_BROKER_STOP_INCOMPLETE,
+		BrokerDisableConfirm = IDS_BROKER_DISABLE_CONFIRM,
 		BrokerStopUnavailable = IDS_BROKER_STOP_UNAVAILABLE,
 		BrokerStopIoFailed = IDS_BROKER_STOP_IO_FAILED,
 		BrokerStopInvalidResponse = IDS_BROKER_STOP_INVALID_RESPONSE,

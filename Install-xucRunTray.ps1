@@ -86,6 +86,8 @@ supported xucRun installation in Program Files, matching product versions,
 trusted same-publisher signatures, an intact broker authorization, and
 permission to modify Program Files, HKLM, processes, and Task Scheduler.
 Security checks reject reparse points and mismatched hashes or signers.
+The uninstall entry uses the absolute path to Windows PowerShell in the
+system directory.
 Installation changes Tray files, scheduled tasks, and the Tray uninstall
 key; removal deletes those resources and may create a diagnostic log under
 ProgramData. Normal completion returns 0 when run with powershell.exe -File.
@@ -123,7 +125,7 @@ $installedInstaller = Join-Path $installDirectory 'Install-xucRunTray.ps1'
 $trayLanguageFiles = @('xucRunTray.de-DE.dll', 'xucRunTray.en-US.dll')
 $taskPath = '\xucRun\'
 $taskPrefix = 'BrokerStatus-'
-$installationContractVersion = 3
+$installationContractVersion = 4
 $uninstallPath =
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\xucRun Tray'
 $coreUninstallPath =
@@ -872,9 +874,11 @@ try {
             -PropertyType String -Value $installDirectory -Force | Out-Null
         New-ItemProperty -Path $uninstallPath -Name DisplayIcon `
             -PropertyType String -Value $installedTray -Force | Out-Null
+        $uninstallPowerShell = Join-Path ([Environment]::SystemDirectory) `
+            'WindowsPowerShell\v1.0\powershell.exe'
         New-ItemProperty -Path $uninstallPath -Name UninstallString `
             -PropertyType String -Value (
-                'powershell.exe -NoProfile -WindowStyle Hidden ' +
+                '"' + $uninstallPowerShell + '" -NoProfile -WindowStyle Hidden ' +
                 '-ExecutionPolicy Bypass -File "' +
                 $installedInstaller + '" -Uninstall') -Force | Out-Null
         New-ItemProperty -Path $uninstallPath -Name NoModify `

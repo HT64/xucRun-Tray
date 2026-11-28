@@ -105,6 +105,8 @@ namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR commandLine, int)
 {
+	const std::vector<std::wstring> hardeningWarnings =
+		ApplyEarlyProcessHardening();
 	const std::wstring normalizedCommandLine =
 		TrimCommandLineWhitespace(commandLine);
 	if (_wcsicmp(normalizedCommandLine.c_str(), L"/broker-policy-test") == 0)
@@ -128,9 +130,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR commandLine, int)
 			MB_OK | MB_ICONERROR);
 		return ERROR_INVALID_DATA;
 	}
-	const std::vector<std::wstring> hardeningWarnings =
-		ApplyEarlyProcessHardening();
-
 	std::wstring configuredLogDirectory;
 	std::wstring failedLogDirectory;
 	std::wstring configurationPath;

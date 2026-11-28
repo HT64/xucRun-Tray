@@ -6,13 +6,13 @@ Approach: Guides users from product context through safe use and removal to buil
 
 **Language:** [Deutsch](README.de.md) | English
 
-**Documentation:** [File register](FILE_REGISTER.md) | [Changelog](CHANGELOG.md) |
+**Documentation:** [Installation](docs/en/INSTALLATION.md) |
+[Build instructions](docs/en/BUILDING.md) | [Changelog](CHANGELOG.md) |
 [Manual removal](docs/en/MANUAL_REMOVAL.md) | [xucRun](https://github.com/HT64/xucRun)
 
-> **Status:** xucRun Tray is actively maintained and continues to evolve. The documentation describes
-> the intended behavior. The current state may contain defects, differ from that behavior, and change. The current
-> installer package and its checksums are available under
-> [Releases](https://github.com/HT64/xucRun-Tray/releases).
+**Project status:** xucRun Tray is actively maintained.<br>
+**License:** [Apache License 2.0](LICENSE)<br>
+**Download:** [Current installer package and checksums](https://github.com/HT64/xucRun-Tray/releases)
 
 ## Motivation and purpose
 
@@ -29,8 +29,6 @@ responsibilities.
 The Tray can run continuously or only when needed. It is particularly helpful during initial
 setup, when checking the operating state, and when later changing credentials, approvals, or
 configuration. xucRun and its broker service remain fully usable while the Tray is not running.
-
-## Relationship to xucRun
 
 The broker service belongs to xucRun. It starts automatically when needed and then runs in the
 background. The Tray application displays its state and provides controls through existing xucRun
@@ -61,139 +59,34 @@ xucRun Tray supports Windows 10 and Windows 11 on x64 systems. It requires:
   xucRun;
 - an existing local Windows user profile for Tray autostart.
 
-xucRun Tray is intended for the same experienced home users and developers, self-managed computers,
-and personal development or test systems as xucRun. It is not intended for unattended or
-centralized privilege management, production environments, or systems requiring a
-elevated level of protection.
+xucRun Tray is intended, like xucRun, for experienced private users and developers on self-managed
+computers and in personal development and test systems. It is not a solution for unattended
+elevation, centralized privilege management, or systems requiring an elevated level of
+protection.
 
-> **Important security notices:** xucRun Tray displays status information and invokes existing xucRun
-> management functions. It neither extends nor replaces xucRun's security mechanisms. The displayed
-> information does not guarantee the security of the system, credentials, or launched programs.
-> The source code of xucRun Tray is disclosed so that the implemented technical measures, their limits,
-> and the remaining risks can be understood and independently reviewed. Disclosure alone is neither a
-> security guarantee nor evidence of an independent security audit. Use xucRun Tray at your own
-> responsibility. xucRun Tray should be used only on trusted, self-managed systems that do not require
-> an elevated level of protection. For requirements, safeguards, operating limits, and remaining risks,
-> follow the security guidance in the
-> [xucRun README](https://github.com/HT64/xucRun#requirements-and-intended-use).
-> These security notices are not exhaustive; not all risks and security vulnerabilities can be
-> anticipated or ruled out.
-> To the extent permitted by law, the author and contributors accept no liability for damage, data
-> loss, or other consequences arising from the use or incorrect use of xucRun Tray, software defects
-> or security vulnerabilities, malware, or a compromised system. This includes, in particular, the
-> loss, disclosure, or misuse of credentials. The disclaimer of warranty and limitation of liability
-> in the [Apache License 2.0](LICENSE) govern.
+> **Protection boundaries:** xucRun Tray displays status information and invokes existing xucRun
+> management functions. It neither extends xucRun's permissions nor replaces its security
+> mechanisms. The displayed information does not guarantee the security of the system,
+> credentials, or launched programs. For the complete intended use, safeguards, operating limits,
+> and remaining risks, follow the
+> [xucRun security model](https://github.com/HT64/xucRun/blob/main/docs/en/SECURITY_MODEL.md).
 
-## Installation overview
+## Installation
 
-The public Tray release package contains:
-
-```text
-xucRun-Tray-<Version>-x64.exe
-BUILD-TOOLCHAIN.txt
-SHA256SUMS.txt
-LICENSE
-NOTICE
-```
-
-`BUILD-TOOLCHAIN.txt` identifies the source commit and the Visual Studio, MSBuild, MSVC, and
-Windows SDK versions actually resolved for the build. Its SHA-256 checksum is also included in
-`SHA256SUMS.txt`.
-
-The release intentionally provides no separate binary ZIP containing `xucRunTray.exe` and its
-language DLLs. The ZIP and TAR.GZ archives generated automatically by GitHub contain source code,
-not an installable binary package. The published Tray installer is the supported installation
-method; copying individual Tray files manually establishes neither the required common signer
-identity nor the logon task.
-The installer also places `LICENSE-xucRun-Tray.txt` and `NOTICE-xucRun-Tray.txt` in
-`%ProgramFiles%\xucRun\Licenses`. These text files are not Authenticode-signed and are removed with Tray.
-
-Download all files from the same official
-[xucRun Tray GitHub release](https://github.com/HT64/xucRun-Tray/releases). The provided installer
-is not Authenticode-signed; Windows may therefore report an unknown publisher when it starts.
-Before starting it, compare its SHA-256 checksum with `SHA256SUMS.txt`.
-
-### Graphical installation
-
-Before opening the installation interface, the installer checks for a compatible xucRun
-installation. It checks the required installed xucRun files, their signatures, installation paths,
-version, and compatibility. A properly configured manual installation is therefore not rejected
-solely because its Windows uninstall entry is missing. The installer stops with an error if xucRun
-is missing, incompatible, or unverifiable.
-
-![Installer rejection when a supported xucRun installation is missing](docs/en/images/unsupported-core-installation.png)
-
-After successful validation, the interface shows the installed xucRun version. For an existing
-Tray installation, it also shows the registered Tray version and the time it was installed or
-last updated. It also identifies the local xucRun signing certificate used to sign the xucRun Tray
-files, including its name, validity period, and thumbprint. The success confirmation repeats this
-certificate information.
-
-The installer initially uses the Windows display language. Select **Installer language** to switch
-the complete installation interface between German and English immediately. This selection affects
-only the installer interface and does not change the machine-wide xucRun application language.
-
-Every installation and update requires users to agree to the license terms and confirm that they
-understand the security information. The main window provides the license text, notices, and this README's status and
-security notices offline on separate tabs. Other tabs show settings and the installation and
-uninstallation process. A link opens this README.
+1. Install the exactly matching xucRun version first.
+2. Download the Tray installer and `SHA256SUMS.txt` from the same
+   [xucRun Tray release](https://github.com/HT64/xucRun-Tray/releases).
+3. Optionally compare the SHA-256 checksum and do not run the installer if it differs.
+4. Run `xucRun-Tray-<Version>-x64.exe`, approve the Windows UAC request, and select the local user
+   for Tray autostart.
 
 ![xucRun Tray graphical installer](docs/en/images/installer.png)
 
-Start `xucRun-Tray-<Version>-x64.exe`. User Account Control requests administrator rights. The
-installer then:
-
-1. verifies its embedded package and product version;
-2. checks the required installed xucRun files, their signatures, installation paths, version, and
-   compatibility;
-3. checks whether xucRun Tray and xucRun are signed with the same valid local xucRun signing
-   certificate;
-4. asks which existing local Windows user should start xucRun Tray automatically;
-5. requires users to agree to the license terms and confirm that they understand the security
-   information;
-6. installs `xucRunTray.exe` and both language DLLs under `%ProgramFiles%\xucRun`;
-7. creates the selected user's logon task;
-8. registers a separate **xucRun Tray** entry under **Installed apps**.
-
-![Successful xucRun Tray installation](docs/en/images/installation-success.png)
-
-xucRun uses a machine-local signing certificate. The xucRun Tray installer uses this certificate,
-which was previously configured by xucRun, to sign the embedded Tray files locally. This lets
-Windows and xucRun verify that xucRun and xucRun Tray belong to the same installation and have not
-been replaced with differently signed files. xucRun Tray does not create a certificate or add any
-trust entries. The
-[Local signing certificate](https://github.com/HT64/xucRun#local-signing-certificate) section in
-the xucRun README describes its purpose and storage locations.
-
-The xucRun Tray installer does not install or modify xucRun components, stored credentials, or
-approvals.
-
-### Update and uninstall
-
-xucRun and xucRun Tray currently require an exact four-part version match. When reinstalling the
-same xucRun version, xucRun Tray can remain installed if its version and signing certificate still
-match exactly. Before changing versions or uninstalling xucRun, remove **xucRun Tray** through its
-separate entry under **Installed apps**. After updating xucRun, install the public xucRun Tray
-release with the matching version.
-
-To repair or reinstall the same matching version, run the xucRun Tray installer again and select
-the required local user. It validates the existing installation and replaces only Tray files. It
-briefly stops running Tray applications while replacing those files. After successful
-installation, it restarts those applications and xucRun Tray for the newly selected signed-in
-user.
-
-Uninstalling xucRun Tray removes its files, logon tasks, and uninstall registration. xucRun,
-including its broker service, local signing certificate, stored credentials, approvals, and
-configuration, remains unchanged. A visible success confirmation lists removed and unchanged
-components separately.
-
-![Successful xucRun Tray uninstallation](docs/en/images/uninstallation-success.png)
-
-When uninstall is started through **Installed apps**, its PowerShell window remains hidden. A
-failure is shown in a visible dialog instead. The technical diagnostic log is stored under
-`%ProgramData%\xucRun\InstallerLogs`; the dialog shows the full path of the specific file in a
-copyable field and can open the log folder directly. The log contains error, script, and system
-information, but no stored passwords. The path shown in the dialog is authoritative.
+Windows PowerShell 5.1 is required for installation and uninstallation. Other PowerShell versions
+are not a substitute.
+The [installation guide](docs/en/INSTALLATION.md) describes package contents and verification,
+local signing, graphical installation, repair, update, and uninstallation. If normal
+uninstallation is unavailable, follow the [manual removal guide](docs/en/MANUAL_REMOVAL.md).
 
 ## Quick start
 
@@ -218,8 +111,9 @@ The icon color summarizes the current state:
 - The normal icon color indicates that the broker service is running, communication is working,
   and no visible main window of an elevated process tracked by xucRun is open.
 - A gray icon indicates that the broker service is stopped, disabled, or not yet available.
-- A red icon indicates disrupted broker communication or at least one visible main window
-  belonging to a tracked elevated process.
+- A red icon indicates disrupted broker communication, at least one visible main window
+  belonging to a tracked elevated process, or that the broker reports elevated processes but
+  Tray could not retrieve their list.
 - While broker communication is working, the red icon pulses once per second if at least one
   visible main window belongs to a process with an effective
   `NT SERVICE\TrustedInstaller` identity. Ordinary elevated and LocalSystem process windows keep
@@ -227,16 +121,19 @@ The icon color summarizes the current state:
 
 A red icon therefore does not always indicate an error.
 
-When broker communication is working, the red icon provides an immediately visible indication
-that at least one visible main window belonging to a tracked elevated process is still open. This
-keeps elevated applications recognizable even when their windows are hidden behind other windows.
+When the process list is available, the red icon makes elevated applications recognizable even
+when their visible main windows are obscured by other windows.
 It is particularly useful when additional applications have been started from an elevated process,
 because they may also run in the elevated security context.
 The pulsing TrustedInstaller indication follows validated child processes as long as they retain
 the effective TrustedInstaller identity and have a visible main window.
 
+Hovering over the icon displays a tooltip with the current xucRun Tray status.
+
+![xucRun Tray status tooltip](docs/en/images/tray-tooltip.png)
+
 If the Tray application itself is running with elevated rights, the Windows shield is also shown
-on the icon. Hover over the icon to see text describing the specific state.
+on the icon.
 
 ## Status display and menu
 
@@ -272,8 +169,10 @@ instead. Processes without a suitable visible window appear as grayed-out entrie
 
 ![Tracked elevated processes and their windows](docs/en/images/elevated-processes.png)
 
-Unavailable actions are disabled. Operations that change credentials, approvals, or service state
-still require the permissions and confirmations enforced by xucRun and Windows.
+Unavailable actions are disabled. Changes to credentials and approvals require the permissions
+and confirmations enforced by xucRun and Windows. **Disable service** asks for confirmation
+before disabling the xucRun service for all users. Disabling does not require administrator
+rights; enabling the service again does.
 
 The language selection changes the machine-wide xucRun configuration. **Automatic** follows each
 user's Windows display language, using German for a German display language and English otherwise.
@@ -325,18 +224,17 @@ arguments:
 valid and enabled, `1` when it is missing, disabled, or configured incorrectly, and `2` when its
 state cannot be determined reliably. `/info` displays only Tray program and installation details.
 Its shared program, signature, account, and configuration sections come from the same implementation
-as `xucRun.exe /info` and show version, copyright, the Apache License 2.0, path, architecture, effective language and loaded
+as `xucRun /info` and show version, copyright, the Apache License 2.0, path, architecture, effective language and loaded
 language DLL, signing certificate, account, SID, elevation, configuration file, and client logging.
 The common configuration section also identifies the public Tray maintenance script. The
 Tray-specific section then shows the Windows logon task without elevated privileges together with its state. Only
 the path of the language DLL loaded for that output is listed; the other
 installed language DLL is not. `/help` explains the public Tray commands and
-their exit codes. The Help submenu opens either `xucRun.exe /help` or the Tray-specific help
+their exit codes. The Help submenu opens either `xucRun /help` or the Tray-specific help
 directly in the running Tray instance. The information
-submenu opens either `xucRun.exe /info` or the Tray-specific information view directly in the
+submenu opens either `xucRun /info` or the Tray-specific information view directly in the
 running Tray instance. Other arguments are rejected with an error message and
-`ERROR_INVALID_PARAMETER`. The internal `/broker-policy-test` integration-test argument is not
-intended for normal use.
+`ERROR_INVALID_PARAMETER`.
 
 ![xucRun Tray runtime information](docs/en/images/runtime-information.png)
 
@@ -354,11 +252,9 @@ xucRun Tray does not:
 - provide an alternative path around xucRun approvals or UAC;
 - modify xucRun files during uninstallation.
 
-A correctly signed xucRun Tray installation cannot make an already compromised computer
-trustworthy. Malware with
-sufficient privileges may manipulate processes, windows, configuration, or displayed information.
-The same operating limits and residual risks documented for xucRun therefore also apply to
-xucRun Tray.
+The operating limits and remaining risks documented in the
+[xucRun security model](https://github.com/HT64/xucRun/blob/main/docs/en/SECURITY_MODEL.md) also
+apply to xucRun Tray.
 
 ## Language and log files
 
@@ -393,7 +289,7 @@ unfiltered. The action does not save a custom view or delete or configure events
   existing non-exportable private key to remain available on that computer. The installer rejects
   packages whose Tray files are only partially or inconsistently signed.
 - **Communication is shown as degraded:** Check the broker service state and run the xucRun security
-  diagnostics from the xucRun Tray menu or with `xucRun.exe /audit`. The diagnostics check the
+  diagnostics from the xucRun Tray menu or with `xucRun /audit`. The diagnostics check the
   installed Tray files and signatures, uninstall registration, and per-user autostart tasks.
 - **Menu actions are unavailable:** The broker service may be stopped, communication may be
   unavailable, or the current account may lack the required permissions.
@@ -413,55 +309,8 @@ Reporting for `HT64/xucRun-Tray` as described in [SECURITY.md](SECURITY.md).
 
 ## Build and package
 
-Use the xucRun and xucRun Tray repositories as sibling checkouts:
-
-```text
-repos\
-├── xucRun-Core\
-└── xucRun-Tray\
-```
-
-A direct build uses the sibling repository checkout `..\xucRun-Core` by default.
-`XucRunCoreRoot` can select another controlled xucRun checkout. `Dependencies.json` identifies the
-xucRun revision required for the build; the selected checkout must match it.
-
-Build and test an unsigned Debug package:
-
-```powershell
-& MSBuild.exe .\XUCRun-Tray.sln `
-  /t:Build /p:Configuration=Debug /p:Platform=x64 /m
-
-.\New-BuildToolchainReport.ps1 `
-  -ProjectPath .\xucRunTray\xucRunTray.vcxproj `
-  -ProductName 'xucRun Tray' `
-  -Configuration Debug `
-  -DestinationPath .\artifacts\BUILD-TOOLCHAIN.txt
-
-.\New-xucRunTray-Package.ps1 `
-  -Configuration Debug `
-  -BuildToolchainReportPath .\artifacts\BUILD-TOOLCHAIN.txt
-.\Test-TrayAddonPackage.ps1 -Configuration Debug
-```
-
-A Release package is created in the same way with `Release`:
-
-```powershell
-& MSBuild.exe .\XUCRun-Tray.sln `
-  /t:Build /p:Configuration=Release /p:Platform=x64 /m
-
-.\New-BuildToolchainReport.ps1 `
-  -ProjectPath .\xucRunTray\xucRunTray.vcxproj `
-  -ProductName 'xucRun Tray' `
-  -DestinationPath .\artifacts\BUILD-TOOLCHAIN.txt
-
-.\New-xucRunTray-Package.ps1 `
-  -Configuration Release `
-  -BuildToolchainReportPath .\artifacts\BUILD-TOOLCHAIN.txt
-.\Test-TrayAddonPackage.ps1 -Configuration Release
-```
-
-Build outputs are written below `artifacts\<Configuration>` and complete packages below
-`artifacts\Package\<Configuration>`.
+The [build guide](docs/en/BUILDING.md) describes prerequisites, the Core dependency, toolchain
+report, packaging, and validation.
 
 ## Contributing
 
