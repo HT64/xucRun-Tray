@@ -5,6 +5,11 @@
 This changelog covers only changes relevant to users of xucRun Tray. Internal development and
 publication processes are not listed.
 
+## [0.9.1.10] - 2026-11-29
+
+This maintenance release provides compatibility with xucRun Core 0.9.1.10. xucRun Tray's behavior
+and functionality remain unchanged.
+
 ## [0.9.1.9] - 2026-11-28
 
 This maintenance release focuses on hardening existing features and clarifying the related
@@ -156,6 +161,7 @@ and xucRun Tray to this version is recommended.
 
 - This is the initial public release of xucRun Tray.
 
+[0.9.1.10]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.10
 [0.9.1.9]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.9
 [0.9.1.8]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.8
 [0.9.1.7]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.7
