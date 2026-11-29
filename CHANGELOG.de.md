@@ -5,6 +5,11 @@
 Dieses Änderungsprotokoll beschreibt ausschließlich Änderungen, die für Anwender von xucRun Tray
 relevant sind. Interne Entwicklungs- und Veröffentlichungsabläufe werden nicht aufgeführt.
 
+## [0.9.1.10] - 2026-11-29
+
+Diese Wartungsversion stellt die Kompatibilität mit xucRun Core 0.9.1.10 her. Das Verhalten und der
+Funktionsumfang von xucRun Tray bleiben unverändert.
+
 ## [0.9.1.9] - 2026-11-28
 
 Diese Wartungsversion konzentriert sich auf die Härtung bestehender Funktionen und
@@ -174,6 +179,7 @@ ausgeführt wird. Eine Aktualisierung von xucRun und xucRun Tray auf diese Versi
 
 - Dies ist die erste öffentliche Veröffentlichung von xucRun Tray.
 
+[0.9.1.10]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.10
 [0.9.1.9]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.9
 [0.9.1.8]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.8
 [0.9.1.7]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.7
