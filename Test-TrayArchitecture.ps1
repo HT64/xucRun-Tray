@@ -11,7 +11,10 @@ machine-installer, and signing-script contracts, including that the signing
 script creates its staging directory together with the restricting access
 control list and that the installer scripts do not locate directories through
 environment variables. It tests the installer tabs, layout, language switching,
+automatic installer-language default,
 account selection, acknowledgment gate and its localized label semantics,
+use of the signer-validated red approval icon for the elevated window and of
+the standard bootstrap xucRun icon as the visible header logo,
 Apache license resources without
 additional selling restrictions, and consistency of its license introduction,
 security and status notices with both README languages. It compares FILE_REGISTER.md with every tracked
@@ -465,7 +468,7 @@ if ($errors.Count -ne 0) {
     throw "Tray installer GUI parser error: $($errors.Message -join '; ')"
 }
 $languageInitialization =
-    $guiSource.IndexOf('$script:language = Get-InitialInstallerLanguage')
+    $guiSource.IndexOf('$script:initialInstallerLanguage = Get-InitialInstallerLanguage')
 $translationInitialization =
     $guiSource.IndexOf('$script:t = $texts[$script:language]')
 if ($languageInitialization -lt 0 -or
@@ -473,12 +476,20 @@ if ($languageInitialization -lt 0 -or
     throw 'Tray installer translations are initialized before the startup language.'
 }
 foreach ($contract in @(
+    'Set-SelectedInstallerLanguage -SelectedLanguage ''auto''',
+    '@(''auto'', ''de'', ''en'')[',
     '$acknowledgment.Checked = $false',
     '$acknowledgment.Add_CheckedChanged({ Update-InstallAvailability })',
     '$script:installInProgress = $true',
     '$tabs.TabPages.AddRange(@($settingsTab, $detailsTab, $securityTab, $licenseTab))',
     '$settingsTab.Controls.Add($languageCombo)',
     '$settingsTab.Controls.Add($userBox)',
+    '$approvalSigner = Get-Signer -Path $installedApproval',
+    '$approvalSigner.Thumbprint -ne $coreState.Signer.Thumbprint',
+    '[Drawing.Icon]::ExtractAssociatedIcon($installedApproval)',
+    '[Drawing.Icon]::ExtractAssociatedIcon($InstallerPath)',
+    '$form.Icon = $windowIcon',
+    '$logo.Image = $logoIcon.ToBitmap()',
     '$detailsTab.Controls.Add($details)',
     '$securityTab.Controls.Add($securityDetails)',
     '$licenseTab.Controls.Add($licenseIntroduction)',
@@ -500,6 +511,33 @@ if (-not $textsAssignment) {
     throw 'Tray installer translations were not found.'
 }
 . ([scriptblock]::Create($textsAssignment.Extent.Text))
+$languageSelectionFunction = $guiAst.Find({
+    param($node)
+    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -eq 'Set-SelectedInstallerLanguage'
+}, $true)
+if (-not $languageSelectionFunction) {
+    throw 'Tray installer language selection logic was not found.'
+}
+& {
+    . ([scriptblock]::Create($languageSelectionFunction.Extent.Text))
+    $script:initialInstallerLanguage = 'de'
+    Set-SelectedInstallerLanguage -SelectedLanguage 'auto'
+    if ($script:selectedInstallerLanguage -ne 'auto' -or
+        $script:language -ne 'de') {
+        throw 'Automatic Tray installer language must use the detected UI language.'
+    }
+    Set-SelectedInstallerLanguage -SelectedLanguage 'en'
+    if ($script:selectedInstallerLanguage -ne 'en' -or
+        $script:language -ne 'en') {
+        throw 'Explicit English must update the Tray installer language.'
+    }
+    Set-SelectedInstallerLanguage -SelectedLanguage 'de'
+    if ($script:selectedInstallerLanguage -ne 'de' -or
+        $script:language -ne 'de') {
+        throw 'Explicit German must update the Tray installer language.'
+    }
+}
 $expectedAcknowledgments = @{
     de = 'Ich stimme den Lizenzbedingungen zu und habe die Sicherheitshinweise verstanden.'
     en = 'I agree to the license terms and understand the security information.'
@@ -608,7 +646,8 @@ if ($installButton.Enabled) {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing
     foreach ($name in @(
-        'Get-SelectedCulture', 'Get-CertificateArguments', 'Get-InstalledTrayText'
+        'Set-SelectedInstallerLanguage', 'Get-SelectedCulture',
+        'Get-CertificateArguments', 'Get-InstalledTrayText'
     )) {
         $definition = $guiAst.Find({
             param($node)
@@ -621,8 +660,13 @@ if ($installButton.Enabled) {
         . ([scriptblock]::Create($definition.Extent.Text))
     }
 
+    $script:initialInstallerLanguage = 'de'
     $script:language = 'de'
+    $script:selectedInstallerLanguage = 'auto'
+    $script:t = $texts[$script:language]
     $script:installInProgress = $false
+    $windowIcon = [Drawing.SystemIcons]::Error
+    $logoIcon = [Drawing.SystemIcons]::Application
     $manifest = [pscustomobject]@{ productVersion = '0.9.1.6' }
     $coreState = [pscustomobject]@{
         Version = '0.9.1.6'
@@ -655,6 +699,14 @@ if ($installButton.Enabled) {
         $null = $settingsTab.Handle
         $null = $securityTab.Handle
         $null = $licenseTab.Handle
+        if (-not $form.Icon -or -not $logo.Image -or $logo.Parent -ne $form) {
+            throw 'Tray installer must display the xucRun application icon in its header.'
+        }
+        if ($languageCombo.SelectedIndex -ne 0 -or
+            $languageCombo.Items.Count -ne 3 -or
+            $script:selectedInstallerLanguage -ne 'auto') {
+            throw 'Tray installer must select automatic installer language by default.'
+        }
         if ($tabs.TabPages.Count -ne 4 -or
             $tabs.TabPages[0] -ne $settingsTab -or
             $tabs.TabPages[1] -ne $detailsTab -or
@@ -674,9 +726,9 @@ if ($installButton.Enabled) {
             throw 'Tray installer does not display the complete license and notice.'
         }
         $acknowledgment.Checked = $true
-        foreach ($index in @(0, 1)) {
+        foreach ($index in @(1, 2)) {
             $languageCombo.SelectedIndex = $index
-            $language = if ($index -eq 0) { 'de' } else { 'en' }
+            $language = if ($index -eq 1) { 'de' } else { 'en' }
             if ($settingsTab.Text -cne $texts[$language].SettingsTab -or
                 $detailsTab.Text -cne $texts[$language].DetailsTab -or
                 $securityTab.Text -cne $texts[$language].SecurityTab -or
@@ -718,6 +770,7 @@ if ($installButton.Enabled) {
         }
     }
     finally {
+        $logo.Image.Dispose()
         $form.Dispose()
         $script:installInProgress = $false
     }

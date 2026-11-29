@@ -80,9 +80,10 @@ Installer:
 
 ![Grafischer xucRun-Tray-Installer](images/installer.png)
 
-Die Installationssprache lässt sich unmittelbar zwischen Deutsch und Englisch umschalten. Diese
-Auswahl betrifft nur die Installer-Oberfläche und ändert nicht die computerweite
-xucRun-Programmsprache.
+Die Installationssprache steht standardmäßig auf **Automatisch** und folgt dann der Windows-
+Anzeigesprache des interaktiv angemeldeten Benutzers. Sie kann unmittelbar auf Deutsch oder
+Englisch umgeschaltet werden. Diese Auswahl betrifft nur die Installer-Oberfläche und ändert nicht
+die computerweite xucRun-Programmsprache.
 
 Nach erfolgreicher Installation zeigt der Installer die verwendete xucRun-Version und das lokale
 Signaturzertifikat mit Name, Gültigkeitszeitraum und Fingerabdruck an. Ist der gewählte Benutzer

@@ -78,9 +78,10 @@ Run `xucRun-Tray-<Version>-x64.exe` and approve the Windows UAC request. The ins
 
 ![xucRun Tray graphical installer](images/installer.png)
 
-The installer language can be switched immediately between German and English. This selection
-affects only the installer interface and does not change the machine-wide xucRun application
-language.
+The installer language defaults to **Automatic** and then follows the Windows display language of
+the interactively signed-in user. It can be switched immediately to German or English. This
+selection affects only the installer interface and does not change the machine-wide xucRun
+application language.
 
 After successful installation, the installer shows the xucRun version and the local signing
 certificate, including its name, validity period, and thumbprint. If the selected user is signed

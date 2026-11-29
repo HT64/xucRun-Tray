@@ -7,12 +7,17 @@ Validates the embedded package manifest and hashes, the installed xucRun
 version, signer, and broker authorization, then displays a German or English
 Windows Forms interface. It lists eligible local profiles, shows the Core
 certificate and existing Tray state, and lets the user choose the installer
-language and target account. Its initial language follows the Windows language
-preferences of the interactive session user, including when UAC uses a different
-administrator account. Settings, installation details, security information,
+language and target account. Automatic installer language is selected by
+default and follows the Windows language preferences of the interactive
+session user, including when UAC uses a different administrator account.
+Explicitly selecting German or English changes the installer UI. Settings,
+installation details, security information,
 and the bundled license and notices are shown on separate tabs.
 The information is available offline and requires acknowledgment for every
-installation or update. A README link is opened through the desktop shell.
+installation or update. The red icon from the installed, signer-validated
+approval helper identifies the elevated installer window, while the standard
+xucRun icon embedded in the bootstrap installer is displayed in the header.
+A README link is opened through the desktop shell.
 When required, it invokes the bundled signing
 helper so the payload uses the installed Core identity, revalidates hashes,
 and invokes the machine installer first for validation and then installation.
@@ -130,6 +135,9 @@ $texts = @{
         SettingsTab = 'Einstellungen'
         DetailsTab = 'Ablauf und Deinstallation'
         Language = 'Installationssprache'
+        LanguageAutomatic = 'Automatisch'
+        LanguageGerman = 'Deutsch'
+        LanguageEnglish = 'English'
         Version = 'Paketversion'
         CoreVersion = 'Installierte xucRun-Version: {0} (kompatibel)'
         CoreCertificate = "Core-Zertifikat für die Tray-Signierung:`r`nName: {0}`r`nGültig seit: {1}   Gültig bis: {2}`r`nFingerabdruck: {3}"
@@ -194,6 +202,9 @@ unverändert geblieben sind.
         SettingsTab = 'Settings'
         DetailsTab = 'Process and uninstallation'
         Language = 'Installer language'
+        LanguageAutomatic = 'Automatic'
+        LanguageGerman = 'Deutsch'
+        LanguageEnglish = 'English'
         Version = 'Package version'
         CoreVersion = 'Installed xucRun version: {0} (compatible)'
         CoreCertificate = "Core certificate used for Tray signing:`r`nName: {0}`r`nValid from: {1}   Valid until: {2}`r`nThumbprint: {3}"
@@ -393,7 +404,24 @@ function Get-CurrentSessionUserSid {
         [Security.Principal.SecurityIdentifier]).Value
 }
 
-$script:language = Get-InitialInstallerLanguage
+function Set-SelectedInstallerLanguage {
+    param(
+        [Parameter(Mandatory)]
+        [ValidateSet('auto', 'de', 'en')]
+        [string]$SelectedLanguage
+    )
+
+    $script:selectedInstallerLanguage = $SelectedLanguage
+    $script:language = if ($SelectedLanguage -eq 'auto') {
+        $script:initialInstallerLanguage
+    }
+    else {
+        $SelectedLanguage
+    }
+}
+
+$script:initialInstallerLanguage = Get-InitialInstallerLanguage
+Set-SelectedInstallerLanguage -SelectedLanguage 'auto'
 $script:installInProgress = $false
 $script:t = $texts[$script:language]
 
@@ -551,10 +579,15 @@ $manifest = Get-Content -LiteralPath (
 $programFiles = [Environment]::GetFolderPath(
     [Environment+SpecialFolder]::ProgramFiles)
 $installedCore = Join-Path $programFiles 'xucRun\xucRun.exe'
+$installedApproval = Join-Path $programFiles 'xucRun\xucRunApproval.exe'
 try {
     Assert-ManifestHashes -Manifest $manifest
     $coreState = Get-CompatibleCoreState -CorePath $installedCore `
         -Manifest $manifest
+    $approvalSigner = Get-Signer -Path $installedApproval
+    if ($approvalSigner.Thumbprint -ne $coreState.Signer.Thumbprint) {
+        throw $t.CoreInvalid
+    }
 }
 catch {
     [Windows.Forms.MessageBox]::Show(
@@ -601,23 +634,40 @@ function Get-InstalledTrayText {
 
 $script:certificateArguments = Get-CertificateArguments
 
+$windowIcon = [Drawing.Icon]::ExtractAssociatedIcon($installedApproval)
+if (-not $windowIcon) {
+    throw "The xucRun approval icon could not be loaded: $installedApproval"
+}
+$logoIcon = [Drawing.Icon]::ExtractAssociatedIcon($InstallerPath)
+if (-not $logoIcon) {
+    $windowIcon.Dispose()
+    throw "The xucRun application icon could not be loaded: $InstallerPath"
+}
 $form = [Windows.Forms.Form]::new()
 $form.ClientSize = [Drawing.Size]::new(620, 545)
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
 $form.MinimizeBox = $false
 $form.StartPosition = 'CenterScreen'
+$form.Icon = $windowIcon
+
+$logo = [Windows.Forms.PictureBox]::new()
+$logo.Image = $logoIcon.ToBitmap()
+$logo.Location = [Drawing.Point]::new(542, 18)
+$logo.Size = [Drawing.Size]::new(48, 48)
+$logo.SizeMode = 'Zoom'
+$form.Controls.Add($logo)
 
 $heading = [Windows.Forms.Label]::new()
 $heading.Font = [Drawing.Font]::new('Segoe UI', 17, [Drawing.FontStyle]::Bold)
 $heading.Location = [Drawing.Point]::new(28, 20)
-$heading.Size = [Drawing.Size]::new(562, 38)
+$heading.Size = [Drawing.Size]::new(500, 38)
 $form.Controls.Add($heading)
 
 $description = [Windows.Forms.Label]::new()
 $description.AutoSize = $true
 $description.Location = [Drawing.Point]::new(30, 62)
-$description.MaximumSize = [Drawing.Size]::new(560, 0)
+$description.MaximumSize = [Drawing.Size]::new(490, 0)
 $form.Controls.Add($description)
 
 $tabs = [Windows.Forms.TabControl]::new()
@@ -638,9 +688,10 @@ $languageCombo = [Windows.Forms.ComboBox]::new()
 $languageCombo.DropDownStyle = 'DropDownList'
 $languageCombo.Location = [Drawing.Point]::new(210, 15)
 $languageCombo.Size = [Drawing.Size]::new(326, 24)
-[void]$languageCombo.Items.Add('Deutsch')
-[void]$languageCombo.Items.Add('English')
-$languageCombo.SelectedIndex = if ($script:language -eq 'de') { 0 } else { 1 }
+[void]$languageCombo.Items.Add($t.LanguageAutomatic)
+[void]$languageCombo.Items.Add($t.LanguageGerman)
+[void]$languageCombo.Items.Add($t.LanguageEnglish)
+$languageCombo.SelectedIndex = 0
 $settingsTab.Controls.Add($languageCombo)
 
 $userLabel = [Windows.Forms.Label]::new()
@@ -811,6 +862,9 @@ function Update-Language {
     $licenseTab.Text = $t.LicenseTab
     $licenseIntroduction.Text = $t.LicenseIntroduction
     $languageLabel.Text = $t.Language
+    $languageCombo.Items[0] = $t.LanguageAutomatic
+    $languageCombo.Items[1] = $t.LanguageGerman
+    $languageCombo.Items[2] = $t.LanguageEnglish
     $version.Text = "$($t.Version): $($manifest.productVersion)"
     $coreVersion.Text = $t.CoreVersion -f $coreState.Version
     $certificateGroup.Text = $t.CertificateGroup
@@ -855,7 +909,8 @@ function Open-Readme {
 $acknowledgment.Add_CheckedChanged({ Update-InstallAvailability })
 $readmeLink.Add_LinkClicked({ Open-Readme -Url $t.ReadmeUrl })
 $languageCombo.Add_SelectedIndexChanged({
-    $script:language = if ($languageCombo.SelectedIndex -eq 0) { 'de' } else { 'en' }
+    Set-SelectedInstallerLanguage -SelectedLanguage @('auto', 'de', 'en')[
+        $languageCombo.SelectedIndex]
     Update-Language
 })
 
@@ -967,5 +1022,13 @@ $installButton.Add_Click({
     }
 })
 
-[void]$form.ShowDialog()
+try {
+    [void]$form.ShowDialog()
+}
+finally {
+    $logo.Image.Dispose()
+    $logoIcon.Dispose()
+    $windowIcon.Dispose()
+    $form.Dispose()
+}
 exit $script:exitCode
