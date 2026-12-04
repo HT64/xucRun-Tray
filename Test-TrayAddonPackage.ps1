@@ -12,7 +12,8 @@ temporary directory with system operations mocked, rejects
 forbidden Core mutation patterns in the Tray installer, and confirms that the
 pinned sibling Core installer contains the required Tray update safeguards. It
 also exercises installed-Tray detection with legacy registry data that lacks
-the newer installation-location and PowerShell-host values, and verifies with
+the newer installation-location and PowerShell-host values, checks that the
+installer announces a new installation, a repair, or an update, and verifies with
 mocked package queries that the machine installer and the package signer
 accept a PowerShell app package only when it is provisioned for all users, and
 that both accept the protected Windows PowerShell path but reject a host in a
@@ -188,6 +189,41 @@ if (-not $getInstalledTrayStateFunction) {
         throw 'Legacy installed-Tray state was not handled safely.'
     }
 }
+$getInstalledTrayTextFunction = $graphicalInstallerAst.Find({
+    param($node)
+    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -eq 'Get-InstalledTrayText'
+}, $true)
+if (-not $getInstalledTrayTextFunction) {
+    throw 'Installed-Tray text function was not found.'
+}
+& {
+    $t = @{
+        InstalledTray = '{0}|{1}|{2}'
+        RepairNotice = 'repair'
+        UpdateNotice = 'update'
+        TrayNotInstalled = 'new'
+        UnknownInstallTime = 'unknown'
+        UnknownInstallPowerShell = 'unknown'
+    }
+    $manifest = [pscustomobject]@{ productVersion = '0.9.2.0' }
+    function Get-SelectedCulture { return [Globalization.CultureInfo]::InvariantCulture }
+    . ([scriptblock]::Create($getInstalledTrayTextFunction.Extent.Text))
+    foreach ($case in @(
+        @{ State = $null; Expected = 'new' },
+        @{ State = [pscustomobject]@{
+            Version = '0.9.2.0'; InstalledAt = $null; PowerShellDisplayName = '' }
+           Expected = 'repair' },
+        @{ State = [pscustomobject]@{
+            Version = '0.9.1.10'; InstalledAt = $null; PowerShellDisplayName = '' }
+           Expected = 'update' }
+    )) {
+        $installedTrayState = $case.State
+        if (-not (Get-InstalledTrayText).EndsWith($case.Expected)) {
+            throw "Installed-Tray notice must end with '$($case.Expected)'."
+        }
+    }
+}
 foreach ($scriptName in @('Install-xucRunTray.ps1', 'Sign-xucRunTrayPackage.ps1')) {
     $scriptTokens = $null
     $scriptErrors = $null
@@ -312,6 +348,11 @@ foreach ($requiredContract in @(
     'run the matching Core installer first',
     'Bei der letzten Installation verwendete PowerShell',
     'PowerShell used for the last installation',
+    'Einstellungen repariert.',
+    'Einstellungen aktualisiert.',
+    'will be repaired with the selected settings',
+    'will be updated with the selected settings',
+    'xucRun Tray will be installed with the selected settings',
     'LicenseTab = ''Lizenzbedingungen''',
     'LicenseTab = ''License terms'''
 )) {

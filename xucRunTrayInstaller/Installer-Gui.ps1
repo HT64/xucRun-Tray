@@ -6,7 +6,8 @@ Runs the localized graphical xucRun Tray installation workflow.
 Validates the embedded package manifest and hashes, the installed xucRun
 version, signer, and broker authorization, then displays a German or English
 Windows Forms interface. It lists eligible local profiles, shows the Core
-certificate and existing Tray state, and lets the user choose the installer
+certificate and existing Tray state, states whether the run installs, repairs,
+or updates xucRun Tray, and lets the user choose the installer
 language and target account. It uses the PowerShell installation selected in
 the native installer dialog. Automatic installer language is selected by
 default and follows the Windows language preferences of the interactive
@@ -357,7 +358,9 @@ $texts = @{
         CoreVersion = 'Installierte xucRun-Version: {0} (kompatibel)'
         CoreCertificate = "Core-Zertifikat für die Tray-Signierung:`r`nName: {0}`r`nGültig seit: {1}   Gültig bis: {2}`r`nFingerabdruck: {3}"
         InstalledTray = "Installierte Tray-Version: {0}`r`nInstalliert/zuletzt aktualisiert: {1}`r`nBei der letzten Installation verwendete PowerShell: {2}"
-        TrayNotInstalled = 'Es wurde keine vorhandene xucRun-Tray-Installation erkannt.'
+        RepairNotice = 'Die Installation wird mit den gewählten Einstellungen repariert.'
+        UpdateNotice = 'Die Installation wird mit den gewählten Einstellungen aktualisiert.'
+        TrayNotInstalled = 'Es wurde keine vorhandene xucRun-Tray-Installation erkannt. xucRun Tray wird mit den gewählten Einstellungen installiert.'
         UnknownInstallTime = 'nicht verfügbar'
         UnknownInstallPowerShell = 'nicht aufgezeichnet'
         User = 'Automatisch starten für'
@@ -435,7 +438,9 @@ unverändert geblieben sind.
         CoreVersion = 'Installed xucRun version: {0} (compatible)'
         CoreCertificate = "Core certificate used for Tray signing:`r`nName: {0}`r`nValid from: {1}   Valid until: {2}`r`nThumbprint: {3}"
         InstalledTray = "Installed Tray version: {0}`r`nInstalled/last updated: {1}`r`nPowerShell used for the last installation: {2}"
-        TrayNotInstalled = 'No existing xucRun Tray installation was detected.'
+        RepairNotice = 'The installation will be repaired with the selected settings.'
+        UpdateNotice = 'The installation will be updated with the selected settings.'
+        TrayNotInstalled = 'No existing xucRun Tray installation was detected. xucRun Tray will be installed with the selected settings.'
         UnknownInstallTime = 'not available'
         UnknownInstallPowerShell = 'not recorded'
         User = 'Start automatically for'
@@ -896,8 +901,17 @@ function Get-InstalledTrayText {
     if ([string]::IsNullOrWhiteSpace($powerShellDisplayName)) {
         $powerShellDisplayName = $t.UnknownInstallPowerShell
     }
-    return $t.InstalledTray -f $installedTrayState.Version, $installedAtText,
-        $powerShellDisplayName
+    $installedVersion = $null
+    $notice = if ([Version]::TryParse(
+            [string]$installedTrayState.Version, [ref]$installedVersion) -and
+        $installedVersion -eq [Version]$manifest.productVersion) {
+        $t.RepairNotice
+    }
+    else {
+        $t.UpdateNotice
+    }
+    return ($t.InstalledTray -f $installedTrayState.Version, $installedAtText,
+        $powerShellDisplayName) + "`r`n" + $notice
 }
 
 $script:certificateArguments = Get-CertificateArguments

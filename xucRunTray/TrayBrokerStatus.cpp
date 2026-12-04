@@ -672,7 +672,7 @@ namespace xucrun::broker_status
 						if (serviceState.status == BrokerServiceStatus::Disabled)
 						{
 							if (status_actions::LaunchClientCommand(
-								window, L"/enable-broker"))
+								window, L"/enable-service"))
 							{
 								// The client command runs asynchronously, so refresh quickly until it finishes.
 								brokerActivationRefreshDeadline = GetTickCount64() +
@@ -697,7 +697,7 @@ namespace xucrun::broker_status
 						else if (serviceState.status == BrokerServiceStatus::Running)
 						{
 							if (status_actions::LaunchClientCommand(
-								window, L"/disable-broker"))
+								window, L"/disable-service"))
 							{
 								brokerActivationRefreshDeadline = GetTickCount64() +
 									BROKER_STATUS_ACTIVATION_TIMEOUT;

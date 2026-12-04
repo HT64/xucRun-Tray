@@ -5,6 +5,48 @@
 Dieses Änderungsprotokoll beschreibt ausschließlich Änderungen, die für Anwender von xucRun Tray
 relevant sind. Interne Entwicklungs- und Veröffentlichungsabläufe werden nicht aufgeführt.
 
+## [0.9.2.0] - 2026-12-04
+
+### Geändert
+
+- xucRun Tray 0.9.2.0 setzt xucRun Core 0.9.2.0 voraus.
+- Der Installer unterstützt neben der 64-Bit-Fassung von Windows PowerShell 5.1 jetzt auch
+  stabile 64-Bit-PowerShell-Installationen ab Version 7, die für alle Benutzer installiert sind.
+  Sind mehrere PowerShell-Installationen verfügbar, fragt er, welche verwendet werden soll. Ist
+  nur eine verfügbar, verwendet er sie automatisch.
+- Die bei der Installation verwendete PowerShell-Installation wird gespeichert und für die
+  spätere Deinstallation sowie für das Ein- und Ausschalten des Autostarts im Tray-Menü
+  verwendet. Bevor sie entfernt oder an einen anderen Installationsort verschoben wird, sind bei
+  Bedarf zuerst der Core-Installer und danach der Tray-Installer erneut auszuführen. Wurde sie
+  bereits entfernt oder verschoben, reparieren erneute Installerläufe in derselben Reihenfolge
+  die gespeicherte Auswahl.
+- Die Sprachauswahl des Installers bietet jetzt zusätzlich **Automatisch** an und ist darauf
+  voreingestellt. Diese Einstellung folgt der Windows-Anzeigesprache des angemeldeten Benutzers.
+- Das Deaktivieren und erneute Aktivieren des xucRun-Dienstes im Tray-Menü verwendet jetzt die
+  xucRun-Befehle `/disable-service` und `/enable-service`. Beim erneuten Aktivieren fordert
+  xucRun die Windows-UAC-Bestätigung selbst an.
+- Bei einer vorhandenen Installation zeigt der Installer zusätzlich die bei der letzten
+  Installation verwendete PowerShell an und nennt wie der xucRun-Installer, ob er die
+  Installation repariert oder aktualisiert. Das Installerfenster zeigt jetzt das xucRun-Symbol.
+
+### Sicherheit
+
+- Vor der Verwendung einer PowerShell-Installation prüfen Installer und Installationsskripte
+  deren Pfadschutz, Microsoft-Signatur, 64-Bit-Architektur und Version. Lediglich kopierte,
+  portable und Preview-Versionen werden nicht angeboten, ebenso wenig Installationen, die nur für
+  ein einzelnes Benutzerkonto eingerichtet sind. Das betrifft in der Regel auch eine über den
+  Microsoft Store installierte PowerShell.
+- Die Deinstallation über die Windows-Einstellungen und die Autostartwartung starten die
+  gespeicherte PowerShell-Installation über ihren vollständigen Pfad, statt nach dem
+  Programmnamen zu suchen. Vor einer Änderung des Autostarts prüft xucRun Tray diese
+  PowerShell-Installation erneut.
+- Der Installer lädt Systembibliotheken ausschließlich aus dem Windows-Systemverzeichnis und
+  nicht aus dem Ordner, aus dem er gestartet wird.
+- Die mit Administratorrechten laufenden Installationsskripte laden PowerShell-Module nur noch
+  aus den Verzeichnissen der verwendeten PowerShell und des Systems.
+- `xucRunTray.exe` wird jetzt mit denselben zusätzlichen Schutzoptionen des Compilers erstellt wie
+  der Installer.
+
 ## [0.9.1.10] - 2026-11-29
 
 Diese Wartungsversion stellt die Kompatibilität mit xucRun Core 0.9.1.10 her. Das Verhalten und der
@@ -179,6 +221,7 @@ ausgeführt wird. Eine Aktualisierung von xucRun und xucRun Tray auf diese Versi
 
 - Dies ist die erste öffentliche Veröffentlichung von xucRun Tray.
 
+[0.9.2.0]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.2.0
 [0.9.1.10]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.10
 [0.9.1.9]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.9
 [0.9.1.8]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.8
