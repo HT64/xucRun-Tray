@@ -129,7 +129,7 @@ Hovering over the icon displays a tooltip with the current xucRun Tray status.
 
 ![xucRun Tray status tooltip](docs/en/images/tray-tooltip.png)
 
-If the Tray application itself is running with elevated rights, the Windows shield is also shown
+If the Tray application itself is running with elevated privileges, the Windows shield is also shown
 on the icon.
 
 ## Status display and menu
@@ -169,7 +169,7 @@ instead. Processes without a suitable visible window appear as grayed-out entrie
 Unavailable actions are disabled. Changes to credentials and approvals require the permissions
 and confirmations enforced by xucRun and Windows. **Disable service** asks for confirmation
 before disabling the xucRun service for all users. Disabling does not require administrator
-rights. When enabling it again, xucRun requests Windows UAC itself, re-enables the service, and
+privileges. When enabling it again, xucRun requests Windows UAC itself, re-enables the service, and
 starts it.
 
 The language selection changes the machine-wide xucRun configuration. **Automatic** follows each

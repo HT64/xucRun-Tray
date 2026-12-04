@@ -11,7 +11,7 @@ Approach: Guides users from a verified release package through graphical install
 - an x64 Windows system,
 - 64-bit Windows PowerShell 5.1 or a stable 64-bit PowerShell installation from version 7 onward
   that is available to all users,
-- administrator rights,
+- administrator privileges,
 - a supported xucRun installation with the exact same four-part product version,
 - the valid local signing certificate configured by that xucRun installation.
 
