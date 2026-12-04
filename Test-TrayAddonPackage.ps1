@@ -10,7 +10,14 @@ package contents, checks legal-file hashes and NOTICE attribution, exercises
 legal-file validation, installation, rollback, and removal in an isolated
 temporary directory with system operations mocked, rejects
 forbidden Core mutation patterns in the Tray installer, and confirms that the
-pinned sibling Core installer contains the required Tray update safeguards.
+pinned sibling Core installer contains the required Tray update safeguards. It
+also exercises installed-Tray detection with legacy registry data that lacks
+the newer installation-location and PowerShell-host values, checks that the
+installer announces a new installation, a repair, or an update, and verifies with
+mocked package queries that the machine installer and the package signer
+accept a PowerShell app package only when it is provisioned for all users, and
+that both accept the protected Windows PowerShell path but reject a host in a
+temporary directory.
 The test reads artifacts and source files without changing the installation.
 
 .PARAMETER Configuration
@@ -129,14 +136,191 @@ $machineInstaller = [IO.File]::ReadAllText(
     (Join-Path $repositoryRoot 'Install-xucRunTray.ps1'))
 $graphicalInstaller = [IO.File]::ReadAllText(
     (Join-Path $repositoryRoot 'xucRunTrayInstaller\Installer-Gui.ps1'))
+$graphicalInstallerTokens = $null
+$graphicalInstallerErrors = $null
+$graphicalInstallerAst =
+    [Management.Automation.Language.Parser]::ParseInput(
+        $graphicalInstaller, [ref]$graphicalInstallerTokens,
+        [ref]$graphicalInstallerErrors)
+if ($graphicalInstallerErrors.Count -ne 0) {
+    throw "Tray graphical installer parser error: " +
+        ($graphicalInstallerErrors.Message -join '; ')
+}
+$getInstalledTrayStateFunction = $graphicalInstallerAst.Find({
+    param($node)
+    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -eq 'Get-InstalledTrayState'
+}, $true)
+if (-not $getInstalledTrayStateFunction) {
+    throw 'Installed-Tray state function was not found.'
+}
+& {
+    $uninstallPath =
+        'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\xucRun Tray'
+    $legacyKey = [pscustomobject]@{}
+    $legacyKey | Add-Member -MemberType ScriptMethod -Name GetValue -Value {
+        param($name, $defaultValue)
+        if ($name -eq 'DisplayVersion') {
+            return '0.9.1.10'
+        }
+        return $defaultValue
+    }
+    function Test-Path {
+        param([string]$LiteralPath, [string]$PathType)
+        if ([string]::IsNullOrWhiteSpace($LiteralPath)) {
+            throw 'Legacy Tray detection passed an empty path.'
+        }
+        return $LiteralPath -eq $uninstallPath
+    }
+    function Get-Item {
+        param([string]$LiteralPath)
+        if ($LiteralPath -ne $uninstallPath) {
+            throw "Unexpected installed-Tray path: $LiteralPath"
+        }
+        return $legacyKey
+    }
+
+    . ([scriptblock]::Create($getInstalledTrayStateFunction.Extent.Text))
+    $legacyState = Get-InstalledTrayState
+    if ($legacyState.Version -ne '0.9.1.10' -or
+        $null -ne $legacyState.InstalledAt -or
+        -not [string]::IsNullOrWhiteSpace(
+            $legacyState.PowerShellDisplayName)) {
+        throw 'Legacy installed-Tray state was not handled safely.'
+    }
+}
+$getInstalledTrayTextFunction = $graphicalInstallerAst.Find({
+    param($node)
+    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -eq 'Get-InstalledTrayText'
+}, $true)
+if (-not $getInstalledTrayTextFunction) {
+    throw 'Installed-Tray text function was not found.'
+}
+& {
+    $t = @{
+        InstalledTray = '{0}|{1}|{2}'
+        RepairNotice = 'repair'
+        UpdateNotice = 'update'
+        TrayNotInstalled = 'new'
+        UnknownInstallTime = 'unknown'
+        UnknownInstallPowerShell = 'unknown'
+    }
+    $manifest = [pscustomobject]@{ productVersion = '0.9.2.0' }
+    function Get-SelectedCulture { return [Globalization.CultureInfo]::InvariantCulture }
+    . ([scriptblock]::Create($getInstalledTrayTextFunction.Extent.Text))
+    foreach ($case in @(
+        @{ State = $null; Expected = 'new' },
+        @{ State = [pscustomobject]@{
+            Version = '0.9.2.0'; InstalledAt = $null; PowerShellDisplayName = '' }
+           Expected = 'repair' },
+        @{ State = [pscustomobject]@{
+            Version = '0.9.1.10'; InstalledAt = $null; PowerShellDisplayName = '' }
+           Expected = 'update' }
+    )) {
+        $installedTrayState = $case.State
+        if (-not (Get-InstalledTrayText).EndsWith($case.Expected)) {
+            throw "Installed-Tray notice must end with '$($case.Expected)'."
+        }
+    }
+}
+foreach ($scriptName in @('Install-xucRunTray.ps1', 'Sign-xucRunTrayPackage.ps1')) {
+    $scriptTokens = $null
+    $scriptErrors = $null
+    $scriptAst = [Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $repositoryRoot $scriptName), [ref]$scriptTokens, [ref]$scriptErrors)
+    $registeredHostPathsFunction = $scriptAst.Find({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+        $node.Name -eq 'Get-RegisteredPowerShellHostPaths'
+    }, $true)
+    if (-not $registeredHostPathsFunction) {
+        throw "Registered PowerShell path function was not found in '$scriptName'."
+    }
+    & {
+        function Get-AppxPackage {
+            param([switch]$AllUsers, [string]$Name)
+            if ($Name -eq 'Microsoft.PowerShell') {
+                [pscustomobject]@{
+                    PackageFamilyName = 'Microsoft.PowerShell_8wekyb3d8bbwe'
+                    InstallLocation = 'C:\Test\SingleAccount'
+                }
+            }
+            elseif ($Name -eq 'Microsoft.PowerShell-LTS') {
+                [pscustomobject]@{
+                    PackageFamilyName = 'Microsoft.PowerShell-LTS_8wekyb3d8bbwe'
+                    InstallLocation = 'C:\Test\AllUsers'
+                }
+            }
+        }
+        function Get-AppxProvisionedPackage {
+            param([switch]$Online)
+            [pscustomobject]@{
+                PackageName = 'Microsoft.PowerShell-LTS_7.4.6.0_neutral_~_8wekyb3d8bbwe'
+            }
+        }
+
+        . ([scriptblock]::Create($registeredHostPathsFunction.Extent.Text))
+        $registeredHostPaths = @(Get-RegisteredPowerShellHostPaths)
+        if ($registeredHostPaths -notcontains 'C:\Test\AllUsers\pwsh.exe' -or
+            $registeredHostPaths -contains 'C:\Test\SingleAccount\pwsh.exe') {
+            throw "'$scriptName' must accept only PowerShell packages provisioned for all users."
+        }
+    }
+    $protectedHostPathFunction = $scriptAst.Find({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+        $node.Name -eq 'Assert-ProtectedPowerShellHostPath'
+    }, $true)
+    if (-not $protectedHostPathFunction) {
+        throw "PowerShell path protection function was not found in '$scriptName'."
+    }
+    & {
+        . ([scriptblock]::Create($protectedHostPathFunction.Extent.Text))
+        Assert-ProtectedPowerShellHostPath -Path (Join-Path (
+            [Environment]::GetFolderPath([Environment+SpecialFolder]::System)
+        ) 'WindowsPowerShell\v1.0\powershell.exe')
+        $unprotectedDirectory = Join-Path ([IO.Path]::GetTempPath()) (
+            'xucRun-host-path-test-' + [Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $unprotectedDirectory | Out-Null
+        try {
+            $unprotectedHost = Join-Path $unprotectedDirectory 'pwsh.exe'
+            [IO.File]::WriteAllText($unprotectedHost, 'test')
+            $rejected = $false
+            try {
+                Assert-ProtectedPowerShellHostPath -Path $unprotectedHost
+            }
+            catch {
+                $rejected = $true
+            }
+            if (-not $rejected) {
+                throw "'$scriptName' must reject a PowerShell path outside protected directories."
+            }
+        }
+        finally {
+            Remove-Item -LiteralPath $unprotectedDirectory -Recurse -Force
+        }
+    }
+}
 foreach ($requiredContract in @(
     'InstallDate',
     'InstallTimestampUtc',
-    '$installationContractVersion = 4',
+    '$installationContractVersion = 6',
+    'PowerShellHostDisplayName',
     'InstallationContractVersion'
 )) {
     if (-not $machineInstaller.Contains($requiredContract)) {
         throw "Tray installation timestamp contract is missing '$requiredContract'."
+    }
+}
+foreach ($requiredContract in @(
+    '$uninstallSubKey',
+    '[Microsoft.Win32.RegistryView]::Registry64',
+    '[Microsoft.Win32.RegistryAclExtensions]::SetAccessControl',
+    '[Security.AccessControl.RegistryRights]::FullControl'
+)) {
+    if (-not $machineInstaller.Contains($requiredContract)) {
+        throw "Cross-version registry ACL contract is missing '$requiredContract'."
     }
 }
 foreach ($requiredContract in @(
@@ -148,6 +332,8 @@ foreach ($requiredContract in @(
     'Get-CompatibleCoreState',
     'InstallTimestampUtc',
     'InstalledTray',
+    'PowerShellHostDisplayName',
+    'UnknownInstallPowerShell',
     'CoreVersion',
     'CoreCertificate',
     'CertificateSuccess',
@@ -155,10 +341,31 @@ foreach ($requiredContract in @(
     'Installer language',
     '$languageCombo.Add_SelectedIndexChanged',
     '$script:certificateArguments = Get-CertificateArguments',
-    'Update-Language'
+    'Update-Language',
+    'Eine Aktualisierung derselben',
+    'Updating the same PowerShell at its',
+    'zuerst der passende Core-Installer und danach dieser Tray-Installer',
+    'run the matching Core installer first',
+    'Bei der letzten Installation verwendete PowerShell',
+    'PowerShell used for the last installation',
+    'Einstellungen repariert.',
+    'Einstellungen aktualisiert.',
+    'will be repaired with the selected settings',
+    'will be updated with the selected settings',
+    'xucRun Tray will be installed with the selected settings',
+    'LicenseTab = ''Lizenzbedingungen''',
+    'LicenseTab = ''License terms'''
 )) {
     if (-not $graphicalInstaller.Contains($requiredContract)) {
         throw "Tray installer display contract is missing '$requiredContract'."
+    }
+}
+foreach ($requiredContract in @(
+    '$ansiEscapePattern',
+    '[regex]::Replace($details, $ansiEscapePattern, '''')'
+)) {
+    if (-not $graphicalInstaller.Contains($requiredContract)) {
+        throw "Tray installer plain-text output contract is missing '$requiredContract'."
     }
 }
 foreach ($requiredContract in @(

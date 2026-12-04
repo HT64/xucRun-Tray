@@ -48,15 +48,17 @@
       <ConformanceMode>true</ConformanceMode><LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(XucRunCoreRoot)\xucRunCore;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <ResourceCompile><PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions><AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions></ResourceCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <AdditionalDependencies>Advapi32.lib;Ole32.lib;Shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Advapi32.lib;Bcrypt.lib;Comctl32.lib;Ole32.lib;Shell32.lib;Crypt32.lib;Version.lib;Wintrust.lib;WindowsApp.lib;Wtsapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
       <ControlFlowGuard>Guard</ControlFlowGuard><CETCompat>true</CETCompat>
       <DataExecutionPrevention>true</DataExecutionPrevention>
       <RandomizedBaseAddress>true</RandomizedBaseAddress><HighEntropyVA>true</HighEntropyVA>
+      <AdditionalOptions>/DEPENDENTLOADFLAG:0x800 %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -67,22 +69,32 @@
       <ConformanceMode>true</ConformanceMode><LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <AdditionalOptions>/Qspectre /guard:ehcont /utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(XucRunCoreRoot)\xucRunCore;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <Optimization>MinSpace</Optimization><StringPooling>true</StringPooling>
       <ExceptionHandling>Sync</ExceptionHandling><BufferSecurityCheck>true</BufferSecurityCheck>
     </ClCompile>
     <ResourceCompile><PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions><AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions></ResourceCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
-      <AdditionalDependencies>Advapi32.lib;Ole32.lib;Shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>Advapi32.lib;Bcrypt.lib;Comctl32.lib;Ole32.lib;Shell32.lib;Crypt32.lib;Version.lib;Wintrust.lib;WindowsApp.lib;Wtsapi32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <EnableCOMDATFolding>true</EnableCOMDATFolding><OptimizeReferences>true</OptimizeReferences>
       <UACExecutionLevel>RequireAdministrator</UACExecutionLevel>
       <ControlFlowGuard>Guard</ControlFlowGuard><CETCompat>true</CETCompat>
       <DataExecutionPrevention>true</DataExecutionPrevention>
       <RandomizedBaseAddress>true</RandomizedBaseAddress><HighEntropyVA>true</HighEntropyVA>
-      <AdditionalOptions>/guard:ehcont %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/guard:ehcont /DEPENDENTLOADFLAG:0x800 %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="$(XucRunCoreRoot)\xucRunCore\AuthenticodeTrust.cpp">
+      <Link>AuthenticodeTrust.cpp</Link>
+    </ClCompile>
+    <ClCompile Include="$(XucRunCoreRoot)\xucRunCore\FileIdentity.cpp">
+      <Link>FileIdentity.cpp</Link>
+    </ClCompile>
+    <ClCompile Include="$(XucRunCoreRoot)\xucRunCore\PowerShellHostSelector.cpp">
+      <Link>PowerShellHostSelector.cpp</Link>
+    </ClCompile>
     <ClCompile Include="main.cpp" />
     <ClInclude Include="resource.h" />
     <ResourceCompile Include="Installer.rc" />

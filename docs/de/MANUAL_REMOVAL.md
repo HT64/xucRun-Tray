@@ -34,10 +34,11 @@ Verzeichnis nicht, solange der Core installiert bleibt.
 
 ## Verfahren zur manuellen Entfernung
 
-Starten Sie eine 64-Bit-Windows-PowerShell 5.1 als Administrator und führen Sie darin die
-folgenden Schritte vollständig in der angegebenen Reihenfolge aus. Ermitteln Sie in diesem Fenster
-zuerst das vertrauenswürdige Windows-Programmverzeichnis über die Windows-API statt über eine
-geerbte Umgebungsvariable:
+Starten Sie die 64-Bit-Fassung von Windows PowerShell 5.1 oder eine stabile, für alle Benutzer
+installierte PowerShell ab Version 7 als Administrator und führen Sie darin die folgenden Schritte
+vollständig in der angegebenen Reihenfolge aus. Ermitteln Sie in diesem Fenster zuerst das
+vertrauenswürdige Windows-Programmverzeichnis über die Windows-API statt über eine geerbte
+Umgebungsvariable:
 
 ```powershell
 if (-not [Environment]::Is64BitProcess) {

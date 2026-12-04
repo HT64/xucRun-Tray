@@ -33,9 +33,10 @@ installed.
 
 ## Manual removal procedure
 
-Start 64-bit Windows PowerShell 5.1 as an administrator and complete the following steps in the
-given order. First resolve the trusted Windows Program Files directory in that window through the
-Windows API rather than an inherited environment variable:
+Start 64-bit Windows PowerShell 5.1 or a stable PowerShell 7 or later that is installed for all
+users as an administrator and complete the following steps in the given order. First resolve the
+trusted Windows Program Files directory in that window through the Windows API rather than an
+inherited environment variable:
 
 ```powershell
 if (-not [Environment]::Is64BitProcess) {

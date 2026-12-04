@@ -411,36 +411,6 @@ namespace xucrun::broker_status
 			}
 		}
 
-		std::wstring BuildBrokerStopFailureMessage(
-			const broker::PipeBrokerStopResponse& response)
-		{
-			std::wstring message;
-			DWORD error = response.windowsError;
-			switch (response.status)
-			{
-			case broker::PipeBrokerStopStatus::Unavailable:
-				message = localization::GetText(localization::TrayTextId::BrokerStopUnavailable);
-				break;
-			case broker::PipeBrokerStopStatus::IoError:
-				message = localization::GetText(localization::TrayTextId::BrokerStopIoFailed);
-				break;
-			case broker::PipeBrokerStopStatus::InvalidResponse:
-				message = localization::GetText(localization::TrayTextId::BrokerStopInvalidResponse);
-				break;
-			case broker::PipeBrokerStopStatus::Succeeded:
-				error = response.result.windowsError;
-				if (response.result.status == broker::BrokerStopStatus::InvalidRequest)
-					message = localization::GetText(localization::TrayTextId::BrokerStopUnauthorized);
-				else
-					message = localization::GetText(localization::TrayTextId::BrokerStopFailed);
-				break;
-			}
-			if (error != NO_ERROR)
-				message = localization::Format(localization::TextId::BrokerFailureWithError,
-					{ message, windows_error::FormatWindowsError(error) });
-			return message;
-		}
-
 		void UpdateBrokerStatusIcon(HWND window, bool& iconVisible,
 			BrokerServiceState& serviceState, std::uint32_t& elevatedProcessCount,
 			bool& brokerCommunicationAvailable, broker::ProductVersion& brokerVersion,
@@ -702,9 +672,9 @@ namespace xucrun::broker_status
 						if (serviceState.status == BrokerServiceStatus::Disabled)
 						{
 							if (status_actions::LaunchClientCommand(
-								window, L"/enable-broker", true))
+								window, L"/enable-service"))
 							{
-								// The elevated helper runs asynchronously, so refresh quickly until it finishes.
+								// The client command runs asynchronously, so refresh quickly until it finishes.
 								brokerActivationRefreshDeadline = GetTickCount64() +
 									BROKER_STATUS_ACTIVATION_TIMEOUT;
 							}
@@ -726,38 +696,11 @@ namespace xucrun::broker_status
 						}
 						else if (serviceState.status == BrokerServiceStatus::Running)
 						{
-							if (ui::ShowMessageBox(window,
-								localization::GetText(localization::TrayTextId::BrokerDisableConfirm),
-								broker::ProductName, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 |
-									MB_SETFOREGROUND | MB_TOPMOST) != IDYES)
-								return 0;
-							broker::BrokerStopRequest request;
-							request.requestId = broker::GenerateBrokerRequestId();
-							request.action = broker::BrokerServiceControlAction::Disable;
-							const auto response = broker::SubmitBrokerStopRequest(request);
-							if (response.status != broker::PipeBrokerStopStatus::Succeeded ||
-								response.result.status != broker::BrokerStopStatus::Accepted)
+							if (status_actions::LaunchClientCommand(
+								window, L"/disable-service"))
 							{
-								ui::ShowMessageBox(window, BuildBrokerStopFailureMessage(response),
-									broker::ProductName,
-									MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
-							}
-							else
-							{
-								BrokerServiceState finalState;
-								if (!WaitForBrokerServiceState(
-									BrokerServiceStatus::Disabled, 5000, finalState))
-								{
-									const std::wstring details = finalState.error == NO_ERROR
-										? localization::GetText(localization::TextId::CauseUnknown)
-										: localization::Format(localization::TextId::ErrorCode,
-											{ windows_error::FormatWindowsError(finalState.error) });
-									ui::ShowMessageBox(window,
-										localization::Format(
-											localization::TrayTextId::BrokerStopIncomplete,
-											{ details }), broker::ProductName,
-										MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
-								}
+								brokerActivationRefreshDeadline = GetTickCount64() +
+									BROKER_STATUS_ACTIVATION_TIMEOUT;
 							}
 						}
 						UpdateBrokerStatusIcon(window, iconVisible, serviceState,

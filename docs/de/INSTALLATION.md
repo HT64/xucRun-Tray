@@ -9,12 +9,20 @@ Approach: Führt vom geprüften Releasepaket über die grafische Installation bi
 ## Voraussetzungen
 
 - ein x64-Windows-System,
-- Windows PowerShell 5.1 für die Installation und Deinstallation,
+- die 64-Bit-Fassung von Windows PowerShell 5.1 oder eine stabile 64-Bit-PowerShell ab Version 7,
+  die für alle Benutzer installiert ist,
 - Administratorrechte,
 - eine unterstützte xucRun-Installation mit exakt derselben vierteiligen Produktversion,
 - das von dieser xucRun-Installation eingerichtete gültige lokale Signaturzertifikat.
 
-Andere PowerShell-Versionen sind kein Ersatz.
+Für Signierung und Installation unterstützt der Installer die 64-Bit-Fassung von Windows
+PowerShell 5.1 sowie stabile 64-Bit-PowerShell-Installationen ab Version 7, die für alle Benutzer
+installiert sind. Für alle Benutzer eingerichtete PowerShell-Installationen werden auch an
+abweichenden Speicherorten erkannt. Lediglich kopierte, portable und Preview-Versionen werden
+nicht angeboten, ebenso wenig Installationen, die nur für ein einzelnes Benutzerkonto eingerichtet
+sind. Das betrifft in der Regel auch eine über den Microsoft Store installierte PowerShell. Vor
+der Auswahl prüft der Installer Pfadschutz, Microsoft-Signatur, 64-Bit-Architektur und Version.
+Die erforderlichen Cmdlets der ausgewählten Installation prüft er, bevor er fortfährt.
 
 Der Tray-Installer prüft Version, Installationspfade und Signaturen und signiert die
 Tray-Komponenten lokal mit dem bereits von xucRun eingerichteten Zertifikat.
@@ -66,7 +74,14 @@ eines fehlenden Windows-Deinstallationseintrags abgelehnt. Bei fehlender, abweic
 
 ![Ablehnung bei fehlender unterstützter xucRun-Installation](images/unsupported-core-installation.png)
 
-Starten Sie `xucRun-Tray-<Version>-x64.exe` und bestätigen Sie die Windows-UAC-Anforderung. Der
+Starten Sie `xucRun-Tray-<Version>-x64.exe` und bestätigen Sie die Windows-UAC-Anforderung. Sind
+mehrere PowerShell-Installationen verfügbar, fragt der Installer zuerst, welche verwendet werden
+soll; ist nur eine verfügbar, verwendet er sie automatisch.
+
+![PowerShell-Auswahl bei mehreren verfügbaren Installationen](images/powershell-selection.png)
+
+Die ausgewählte PowerShell startet anschließend die Installationsoberfläche, führt Signierung und
+Installation aus und wird für die spätere Deinstallation und Autostartwartung festgehalten. Der
 Installer:
 
 1. prüft eingebettetes Paket und Produktversion;
@@ -80,9 +95,10 @@ Installer:
 
 ![Grafischer xucRun-Tray-Installer](images/installer.png)
 
-Die Installationssprache lässt sich unmittelbar zwischen Deutsch und Englisch umschalten. Diese
-Auswahl betrifft nur die Installer-Oberfläche und ändert nicht die computerweite
-xucRun-Programmsprache.
+Die Installationssprache steht standardmäßig auf **Automatisch** und folgt dann der Windows-
+Anzeigesprache des interaktiv angemeldeten Benutzers. Sie kann unmittelbar auf Deutsch oder
+Englisch umgeschaltet werden. Diese Auswahl betrifft nur die Installer-Oberfläche und ändert nicht
+die computerweite xucRun-Programmsprache.
 
 Nach erfolgreicher Installation zeigt der Installer die verwendete xucRun-Version und das lokale
 Signaturzertifikat mit Name, Gültigkeitszeitraum und Fingerabdruck an. Ist der gewählte Benutzer
@@ -136,19 +152,36 @@ Tray-Instanzen kurzzeitig und ersetzt ausschließlich Tray-Dateien. Nach erfolgr
 startet er die zuvor laufenden Instanzen und das Tray des neu ausgewählten angemeldeten Benutzers
 wieder.
 
+Eine Aktualisierung derselben PowerShell am unveränderten Installationsort erfordert normalerweise
+keine Anpassung. Eine als MSIX-Paket installierte PowerShell erhält dagegen mit jedem Update einen
+neuen Installationsort und ist danach wie eine verschobene Installation zu behandeln. Bevor die
+gewählte PowerShell-Installation entfernt oder an einen anderen Installationsort verschoben wird,
+werden bei Bedarf zuerst der passende Core-Installer und danach der passende Tray-Installer erneut
+gestartet, um eine andere verfügbare PowerShell auszuwählen. Wurde sie bereits entfernt oder
+verschoben, reparieren erneute Installerläufe in derselben Reihenfolge Tray-Deinstallation und
+Autostartwartung.
+
 ## Deinstallieren
 
 Entfernen Sie **xucRun Tray** über seinen eigenen Eintrag unter **Installierte Apps**, bevor xucRun
 deinstalliert oder auf eine andere Version aktualisiert wird.
 
-Auch die Deinstallation über **Installierte Apps** benötigt Windows PowerShell 5.1.
+Die Deinstallation über **Installierte Apps** verwendet die bei der Installation gewählte
+PowerShell-Installation. Ist sie nicht mehr verfügbar, muss vor der Deinstallation der passende
+Tray-Installer erneut ausgeführt werden, um eine verfügbare PowerShell-Installation auszuwählen
+und zu speichern.
 Alternativ können Sie das installierte Skript direkt aufrufen:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass `
+$powerShell = (Get-Process -Id $PID).Path
+& $powerShell -NoProfile -ExecutionPolicy Bypass `
   -File 'C:\Program Files\xucRun\Install-xucRunTray.ps1' `
   -Uninstall
 ```
+
+Der Befehl wird in einer erhöht gestarteten unterstützten PowerShell ausgeführt und verwendet
+deren vollständigen Programmpfad. Damit setzt die manuelle Deinstallation Windows PowerShell 5.1
+nicht fest voraus.
 
 Die Tray-Deinstallation entfernt Tray-Dateien, Anmeldeaufgaben und den Tray-Deinstallationseintrag.
 xucRun einschließlich Brokerdienst, lokalem Signaturzertifikat, gespeicherten Anmeldedaten,
