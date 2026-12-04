@@ -80,13 +80,10 @@ protection.
 4. Run `xucRun-Tray-<Version>-x64.exe`, approve the Windows UAC request, and select the local user
    for Tray autostart.
 
-![xucRun Tray graphical installer](docs/en/images/installer.png)
-
-Windows PowerShell 5.1 is required for installation and uninstallation. Other PowerShell versions
-are not a substitute.
-The [installation guide](docs/en/INSTALLATION.md) describes package contents and verification,
-local signing, graphical installation, repair, update, and uninstallation. If normal
-uninstallation is unavailable, follow the [manual removal guide](docs/en/MANUAL_REMOVAL.md).
+The [installation guide](docs/en/INSTALLATION.md) covers supported PowerShell installations and
+their selection, package contents and verification, local signing, graphical installation,
+repair, update, and uninstallation. If normal uninstallation is unavailable, follow the
+[manual removal guide](docs/en/MANUAL_REMOVAL.md).
 
 ## Quick start
 
@@ -172,7 +169,8 @@ instead. Processes without a suitable visible window appear as grayed-out entrie
 Unavailable actions are disabled. Changes to credentials and approvals require the permissions
 and confirmations enforced by xucRun and Windows. **Disable service** asks for confirmation
 before disabling the xucRun service for all users. Disabling does not require administrator
-rights; enabling the service again does.
+rights. When enabling it again, xucRun requests Windows UAC itself, re-enables the service, and
+starts it.
 
 The language selection changes the machine-wide xucRun configuration. **Automatic** follows each
 user's Windows display language, using German for a German display language and English otherwise.

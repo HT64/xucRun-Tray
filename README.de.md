@@ -83,12 +83,9 @@ unbeaufsichtigte Rechteerhöhung, zentrale Rechteverwaltung oder Systeme mit erh
 4. `xucRun-Tray-<Version>-x64.exe` starten, die Windows-UAC-Anforderung bestätigen und den lokalen
    Benutzer für den Tray-Autostart auswählen.
 
-![Grafischer xucRun-Tray-Installer](docs/de/images/installer.png)
-
-Für die Installation und Deinstallation ist Windows PowerShell 5.1 erforderlich. Andere
-PowerShell-Versionen sind kein Ersatz.
-Die [Installationsanleitung](docs/de/INSTALLATION.md) beschreibt Paketinhalt und -prüfung, lokale
-Signierung, grafische Installation, Reparatur, Aktualisierung und Deinstallation. Ist die normale
+Die [Installationsanleitung](docs/de/INSTALLATION.md) beschreibt unterstützte
+PowerShell-Installationen und deren Auswahl sowie Paketinhalt und -prüfung, lokale Signierung,
+grafische Installation, Reparatur, Aktualisierung und Deinstallation. Ist die normale
 Deinstallation nicht verfügbar, gilt die Anleitung zur
 [manuellen Entfernung](docs/de/MANUAL_REMOVAL.md).
 
@@ -180,7 +177,8 @@ und können vom Menü aus nicht hervorgeholt werden.
 Nicht verfügbare Aktionen sind deaktiviert. Änderungen an Anmeldedaten und Freigaben erfordern die
 von xucRun und Windows vorgesehenen Berechtigungen und Bestätigungen. **Dienst deaktivieren** fragt
 nach, bevor der xucRun-Dienst für alle Benutzer deaktiviert wird. Das Deaktivieren erfordert keine
-Administratorrechte, das erneute Aktivieren hingegen schon.
+Administratorrechte. Beim erneuten Aktivieren fordert xucRun selbst Windows-UAC an, aktiviert den
+Dienst wieder und startet ihn.
 
 Die Sprachwahl ändert die computerweite xucRun-Konfiguration. **Automatisch** folgt der
 Windows-Anzeigesprache des jeweiligen Benutzers und verwendet bei einer deutschen Anzeigesprache

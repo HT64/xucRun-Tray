@@ -13,6 +13,7 @@
 #include "BrokerPipeClient.h"
 #include "ClientUiCommon.h"
 #include "ClientWindowsError.h"
+#include "PowerShellHostSelector.h"
 #include "TrayLocalization.h"
 
 namespace
@@ -24,6 +25,7 @@ namespace
 	constexpr wchar_t StandaloneScript[] = L"Install-xucRunTray.ps1";
 	constexpr wchar_t TrayUninstallRegistryPath[] =
 		L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\xucRun Tray";
+	constexpr wchar_t PowerShellHostValue[] = L"PowerShellHostPath";
 
 	bool GetModulePath(std::wstring& path)
 	{
@@ -59,6 +61,41 @@ namespace
 		const DWORD attributes = GetFileAttributesW(path.c_str());
 		return attributes != INVALID_FILE_ATTRIBUTES &&
 			(attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) == 0;
+	}
+
+	bool GetPowerShellPath(std::wstring& path)
+	{
+		HKEY uninstallKey = nullptr;
+		if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, TrayUninstallRegistryPath, 0,
+			KEY_READ, &uninstallKey) != ERROR_SUCCESS)
+		{
+			return false;
+		}
+		DWORD type = 0;
+		DWORD bytes = 0;
+		LONG result = RegQueryValueExW(uninstallKey, PowerShellHostValue,
+			nullptr, &type, nullptr, &bytes);
+		if (result != ERROR_SUCCESS || type != REG_SZ ||
+			bytes < sizeof(wchar_t))
+		{
+			RegCloseKey(uninstallKey);
+			return false;
+		}
+		// The value can change between both queries; an odd byte count must not
+		// exceed the buffer, and the extra element guarantees termination.
+		std::vector<wchar_t> value(
+			(bytes + sizeof(wchar_t) - 1) / sizeof(wchar_t) + 1);
+		DWORD capacity =
+			static_cast<DWORD>((value.size() - 1) * sizeof(wchar_t));
+		DWORD storedType = 0;
+		result = RegQueryValueExW(uninstallKey, PowerShellHostValue,
+			nullptr, &storedType, reinterpret_cast<BYTE*>(value.data()),
+			&capacity);
+		RegCloseKey(uninstallKey);
+		if (result != ERROR_SUCCESS || storedType != REG_SZ)
+			return false;
+		path.assign(value.data());
+		return IsRegularFile(path);
 	}
 
 	bool GetInstalledMaintenanceScript(std::wstring& scriptPath)
@@ -270,18 +307,6 @@ namespace
 		return L"\"" + value + L"\"";
 	}
 
-	bool GetPowerShellPath(std::wstring& path)
-	{
-		std::vector<wchar_t> windowsDirectory(MAX_PATH);
-		const UINT length = GetWindowsDirectoryW(
-			windowsDirectory.data(), static_cast<UINT>(windowsDirectory.size()));
-		if (length == 0 || length >= windowsDirectory.size())
-			return false;
-		path.assign(windowsDirectory.data(), length);
-		path += L"\\System32\\WindowsPowerShell\\v1.0\\powershell.exe";
-		return IsRegularFile(path);
-	}
-
 	void ShowChangeFailure(HWND owner, DWORD error)
 	{
 		xucrun::ui::ShowMessageBox(owner,
@@ -324,17 +349,17 @@ namespace xucrun::autostart
 			ShowChangeFailure(owner, ERROR_FILE_NOT_FOUND);
 			return false;
 		}
-		std::wstring parameters =
-			L"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File " +
-			Quote(scriptPath) + (enabled
-				? L" -EnableAutostart"
-				: L" -DisableAutostart");
 		std::wstring sid;
 		if (!account_identity::GetCurrentUserSID(sid))
 		{
 			ShowChangeFailure(owner, ERROR_NO_SUCH_USER);
 			return false;
 		}
+		std::wstring parameters =
+			L"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File " +
+			Quote(scriptPath) + (enabled
+				? L" -EnableAutostart"
+				: L" -DisableAutostart");
 		parameters += L" -UserSid " + Quote(sid);
 
 		SHELLEXECUTEINFOW executeInfo = { sizeof(executeInfo) };
@@ -344,9 +369,22 @@ namespace xucrun::autostart
 		executeInfo.lpFile = powershellPath.c_str();
 		executeInfo.lpParameters = parameters.c_str();
 		executeInfo.nShow = SW_HIDE;
-		if (!ShellExecuteExW(&executeInfo))
+		// The stored host starts elevated, so it must still pass the checks applied
+		// when it was selected. The handle blocks its replacement until it runs.
+		const HANDLE validatedHost =
+			powershell_host::OpenValidated(powershellPath);
+		if (validatedHost == INVALID_HANDLE_VALUE)
 		{
-			ShowChangeFailure(owner, GetLastError());
+			ShowChangeFailure(owner,
+				static_cast<DWORD>(TRUST_E_SUBJECT_NOT_TRUSTED));
+			return false;
+		}
+		const bool started = ShellExecuteExW(&executeInfo) == TRUE;
+		const DWORD startError = started ? NO_ERROR : GetLastError();
+		CloseHandle(validatedHost);
+		if (!started)
+		{
+			ShowChangeFailure(owner, startError);
 			return false;
 		}
 		const DWORD waitResult = WaitForSingleObject(executeInfo.hProcess, INFINITE);

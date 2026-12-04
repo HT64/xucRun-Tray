@@ -270,8 +270,10 @@ $buildProperties = [IO.File]::ReadAllText(
     (Join-Path $repositoryRoot 'Directory.Build.props'))
 $buildTargets = [IO.File]::ReadAllText(
     (Join-Path $repositoryRoot 'Directory.Build.targets'))
-$privateRootProperty = 'XucRun' + 'DistributionRoot'
-$privateRepositoryName = 'xucRun-' + 'Distribution'
+# Split so that this file does not contain the word it searches for.
+$privateWord = 'Distri' + 'bution'
+$privateRootProperty = 'XucRun' + $privateWord + 'Root'
+$privateRepositoryName = 'xucRun-' + $privateWord
 if (($buildProperties + $buildTargets).Contains($privateRootProperty) -or
     ($buildProperties + $buildTargets).Contains($privateRepositoryName)) {
     throw 'Tray build files must use only the supported Core dependency and explicit build inputs.'
@@ -350,9 +352,7 @@ foreach ($requiredContract in @(
 
 $forbiddenPublicTerms = @(
     ('Install-xucRun' + '-Icon.ps1'),
-    ('combined ' + 'Distribution'),
-    ('kombinierte ' + 'Distribution'),
-    $privateRepositoryName
+    $privateWord
 )
 $publicTextFiles = @($repositoryFileNames | Where-Object {
     [IO.Path]::GetExtension($_).ToLowerInvariant() -in
@@ -421,7 +421,8 @@ $signingScript = [IO.File]::ReadAllText(
     (Join-Path $repositoryRoot 'Sign-xucRunTrayPackage.ps1'))
 foreach ($requiredContract in @(
     'CommonApplicationData',
-    '[void][IO.Directory]::CreateDirectory($path, $acl)',
+    '[XucRun.SecureDirectory]::Create($path)',
+    'O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)',
     'Assert-ProtectedDirectory -Path $path',
     'Staged Tray payload file does not match its source'
 )) {
@@ -430,6 +431,7 @@ foreach ($requiredContract in @(
     }
 }
 foreach ($forbiddenContract in @(
+    '[void][IO.Directory]::CreateDirectory($path, $acl)',
     'New-Item -ItemType Directory -Path $path',
     'Set-Acl -LiteralPath $path',
     '$env:ProgramData',
