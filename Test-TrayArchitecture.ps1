@@ -13,6 +13,9 @@ control list and that the installer scripts do not locate directories through
 environment variables. It tests the installer tabs, layout, language switching,
 automatic installer-language default,
 account selection, acknowledgment gate and its localized label semantics,
+the unattended bootstrap path and quiet-uninstall registration,
+the bootstrap help request in both languages,
+that every project linking with Control Flow Guard also compiles with it,
 use of the signer-validated red approval icon for the elevated window and of
 the standard bootstrap xucRun icon as the visible header logo,
 Apache license resources without
@@ -401,7 +404,8 @@ $machineInstaller = [IO.File]::ReadAllText(
     (Join-Path $repositoryRoot 'Install-xucRunTray.ps1'))
 foreach ($requiredContract in @(
     'same-as-installed-core',
-    'requiredCoreProductVersion',
+    'BrokerProtocolVersion',
+    'Get-BrokerProtocolVersion',
     'Register-ScheduledTask',
     'EnableAutostart',
     'DisableAutostart',
@@ -410,6 +414,9 @@ foreach ($requiredContract in @(
     'RegistrySecurity',
     "Relative = 'Install-xucRunTray.ps1'",
     'Get-FileHash -LiteralPath $file.Destination',
+    '$installationContractVersion = 7',
+    'QuietUninstallString',
+    '-Uninstall -NoSuccessDialog',
     'xucRun Tray'
 )) {
     if (-not $machineInstaller.Contains($requiredContract)) {
@@ -593,6 +600,40 @@ $resources = [IO.File]::ReadAllText(
     (Join-Path $repositoryRoot 'xucRunTrayInstaller\Installer.rc'))
 $installerMain = [IO.File]::ReadAllText(
     (Join-Path $repositoryRoot 'xucRunTrayInstaller\main.cpp'))
+foreach ($requiredSilentContract in @(
+    'L"/silent"',
+    'xucrun::powershell_host::Select(L"xucRun Tray Installer", !silent)',
+    'arguments.emplace_back(L"-Silent")',
+    'if (!cleanupWarning.empty())'
+)) {
+    if (-not $installerMain.Contains($requiredSilentContract)) {
+        throw "Tray bootstrap installer is missing silent contract '$requiredSilentContract'."
+    }
+}
+foreach ($requiredHelpContract in @(
+    'L"/?", L"/help", L"-?", L"-h", L"--help"',
+    'const bool help = oneArgument && IsHelpArgument(arguments[1]);',
+    'xucrun::powershell_host::ShowInformation(',
+    'Aufrufparameter des xucRun-Tray-Installers',
+    'Parameters of the xucRun Tray installer',
+    'in Windows deinstalliert.',
+    'has no parameter for this.'
+)) {
+    if (-not $installerMain.Contains($requiredHelpContract)) {
+        throw "Tray bootstrap installer is missing help contract '$requiredHelpContract'."
+    }
+}
+# A guard-instrumented image whose own code was compiled without Control Flow
+# Guard can terminate at its first indirect call, depending on the toolset.
+foreach ($projectFile in @($repositoryFileNames | Where-Object { $_ -like '*.vcxproj' })) {
+    $project = [xml][IO.File]::ReadAllText((Join-Path $repositoryRoot $projectFile))
+    foreach ($group in @($project.Project.ItemDefinitionGroup)) {
+        if ($group.Link.ControlFlowGuard -eq 'Guard' -and
+            $group.ClCompile.ControlFlowGuard -ne 'Guard') {
+            throw "Project '$projectFile' links with Control Flow Guard but does not compile with it: $($group.Condition)"
+        }
+    }
+}
 foreach ($entry in @(
     @{ Resource = 'IDR_LICENSE RCDATA "..\\artifacts\\Payload\\Release\\LICENSE"'; Payload = '{ IDR_LICENSE, L"LICENSE", false }' },
     @{ Resource = 'IDR_NOTICE RCDATA "..\\artifacts\\Payload\\Release\\NOTICE"'; Payload = '{ IDR_NOTICE, L"NOTICE", false }' },

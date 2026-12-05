@@ -19,8 +19,15 @@ body:
     id: tray-version
     attributes:
       label: xucRun Tray version
-      description: Shown in the Tray information view or the icon tooltip, for example `0.9.1.8`. xucRun Tray requires exactly the same xucRun version.
+      description: Shown in the Tray information view or the icon tooltip, for example `0.9.1.8`.
       placeholder: "0.9.1.8"
+    validations:
+      required: true
+  - type: input
+    id: xucrun-version
+    attributes:
+      label: xucRun version
+      description: Output of `xucRun.exe /info` or the version shown in the dialog title bar, for example `0.9.1.8`. The versions of xucRun and xucRun Tray may differ.
     validations:
       required: true
   - type: input

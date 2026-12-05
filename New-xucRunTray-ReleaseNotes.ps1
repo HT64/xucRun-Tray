@@ -5,8 +5,11 @@ Creates bilingual release notes for one xucRun Tray version.
 .DESCRIPTION
 Extracts the requested version section from the English and German changelogs,
 validates the supplied SHA256SUMS.txt file for the matching installer and
-build toolchain report, and writes UTF-8 release notes containing installation
-notices, build provenance, both changelog sections, links, and SHA-256
+build toolchain report, reads the broker protocol version from
+xucRunCore\BrokerContracts.h in the sibling xucRun checkout, and writes UTF-8
+release notes containing installation
+notices including that protocol version, build provenance, both changelog
+sections, links, and SHA-256
 checksums. Hard-wrapped changelog prose is joined for GitHub rendering while
 Markdown block structure is preserved.
 
@@ -33,11 +36,13 @@ Creates release notes from the matching checksums and changelog sections.
 
 .NOTES
 The repository must contain matching nonempty sections in CHANGELOG.md and
-CHANGELOG.de.md. The script writes only DestinationPath; it does not create,
+CHANGELOG.de.md, and the sibling directory ..\xucRun-Core must be the xucRun
+checkout the released Tray was built against. The script writes only DestinationPath; it does not create,
 update, or publish a GitHub Release. It validates checksum syntax and names but
 does not independently hash release assets or establish the checksum file's
 origin. The output file can be overwritten. Missing or malformed checksums,
-missing or empty changelog sections, invalid paths, and write failures are
+missing or empty changelog sections, an unreadable protocol version, invalid
+paths, and write failures are
 terminating errors. A powershell.exe -File invocation returns 0 on success and
 nonzero on an unhandled error.
 #>
@@ -145,6 +150,14 @@ $englishChanges = ConvertTo-UnwrappedMarkdown -Text (Get-ChangelogVersionBody `
 $germanChanges = ConvertTo-UnwrappedMarkdown -Text (Get-ChangelogVersionBody `
     -Path (Join-Path $repositoryRoot 'CHANGELOG.de.md') `
     -ReleaseVersion $Version)
+$contractsPath = [IO.Path]::GetFullPath((Join-Path $repositoryRoot `
+    '..\xucRun-Core\xucRunCore\BrokerContracts.h'))
+if (-not (Test-Path -LiteralPath $contractsPath -PathType Leaf) -or
+    [IO.File]::ReadAllText($contractsPath) -notmatch
+        'ProtocolVersion\s*=\s*([1-9]\d*)\s*;') {
+    throw "The broker protocol version could not be read: $contractsPath"
+}
+$protocolVersion = $Matches[1]
 $notes = @"
 ## Important notice / Wichtiger Hinweis
 
@@ -152,9 +165,9 @@ xucRun Tray is an open-source project. The provided installer is not Authenticod
 
 xucRun Tray ist ein Open-Source-Projekt. Die bereitgestellte Installer-Datei ist nicht Authenticode-signiert. Windows kann deshalb beim ersten Start einen unbekannten Herausgeber melden. Laden Sie die Dateien ausschließlich aus diesem GitHub Release herunter und vergleichen Sie vor dem Start die SHA-256-Prüfsumme.
 
-Install xucRun Tray only with xucRun $Version. Remove xucRun Tray before updating or uninstalling xucRun.
+xucRun Tray $Version requires an installed xucRun with broker protocol version $protocolVersion; the installer verifies this and rejects an incompatible xucRun. Remove xucRun Tray before uninstalling xucRun.
 
-Installieren Sie xucRun Tray ausschließlich zusammen mit xucRun $Version. Entfernen Sie xucRun Tray, bevor xucRun aktualisiert oder deinstalliert wird.
+xucRun Tray $Version setzt ein installiertes xucRun mit der Broker-Protokollversion $protocolVersion voraus; der Installer prüft dies und lehnt ein nicht kompatibles xucRun ab. Entfernen Sie xucRun Tray, bevor xucRun deinstalliert wird.
 
 ## Build provenance / Build-Herkunft
 

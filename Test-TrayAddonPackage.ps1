@@ -8,7 +8,8 @@ binary metadata, PowerShell syntax, installer behavior contracts, and
 signature consistency. It also verifies the bootstrap installer and public
 package contents, checks legal-file hashes and NOTICE attribution, exercises
 legal-file validation, installation, rollback, and removal in an isolated
-temporary directory with system operations mocked, rejects
+temporary directory with system operations mocked, confirms there that an
+installation without a user SID touches no logon task, rejects
 forbidden Core mutation patterns in the Tray installer, and confirms that the
 pinned sibling Core installer contains the required Tray update safeguards. It
 also exercises installed-Tray detection with legacy registry data that lacks
@@ -18,6 +19,16 @@ mocked package queries that the machine installer and the package signer
 accept a PowerShell app package only when it is provisioned for all users, and
 that both accept the protected Windows PowerShell path but reject a host in a
 temporary directory.
+It also checks the unattended install and quiet-uninstall source contracts
+used by package managers, runs the unattended target-user decision in child
+processes with simulated session users, checks with mocked log and dialog
+functions that a failed uninstall writes its diagnostic log with and without
+dialogs and ends with the original error, checks that every installer function
+is defined at script
+scope, and that the installer reads the broker protocol from a stand-in
+broker command in an isolated temporary directory. It verifies there as well
+that captured child-process output is decoded with the system OEM code page
+and freed from ANSI color sequences before it is displayed.
 The test reads artifacts and source files without changing the installation.
 
 .PARAMETER Configuration
@@ -60,12 +71,15 @@ if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
     throw "Tray package manifest is missing: $manifestPath"
 }
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-if ($manifest.schemaVersion -ne 2 -or
+[uint32]$manifestProtocolVersion = 0
+if ($manifest.schemaVersion -ne 3 -or
     $manifest.component -ne 'xucRun-Tray' -or
     $manifest.productVersion -notmatch '^\d+\.\d+\.\d+\.\d+$' -or
-    $manifest.requiredCoreProductVersion -ne $manifest.productVersion -or
-    $manifest.protocolVersion -isnot [int] -or
+    -not [uint32]::TryParse(
+        [string]$manifest.protocolVersion, [ref]$manifestProtocolVersion) -or
+    $manifestProtocolVersion -eq 0 -or
     $manifest.coreCommit -notmatch '^[0-9a-f]{40}$' -or
+    $null -ne $manifest.requiredCoreProductVersion -or
     $manifest.signingPolicy -ne 'same-as-installed-core') {
     throw 'Tray package manifest contract is invalid.'
 }
@@ -305,9 +319,11 @@ foreach ($scriptName in @('Install-xucRunTray.ps1', 'Sign-xucRunTrayPackage.ps1'
 foreach ($requiredContract in @(
     'InstallDate',
     'InstallTimestampUtc',
-    '$installationContractVersion = 6',
+    '$installationContractVersion = 7',
     'PowerShellHostDisplayName',
-    'InstallationContractVersion'
+    'InstallationContractVersion',
+    'QuietUninstallString',
+    '-Uninstall -NoSuccessDialog'
 )) {
     if (-not $machineInstaller.Contains($requiredContract)) {
         throw "Tray installation timestamp contract is missing '$requiredContract'."
@@ -354,19 +370,101 @@ foreach ($requiredContract in @(
     'will be updated with the selected settings',
     'xucRun Tray will be installed with the selected settings',
     'LicenseTab = ''Lizenzbedingungen''',
-    'LicenseTab = ''License terms'''
+    'LicenseTab = ''License terms''',
+    '[switch]$Silent',
+    'function Invoke-TrayInstallation',
+    'Invoke-TrayInstallation -User $selectedUser[0]',
+    'installed without configuring autostart'
 )) {
     if (-not $graphicalInstaller.Contains($requiredContract)) {
         throw "Tray installer display contract is missing '$requiredContract'."
     }
 }
-foreach ($requiredContract in @(
-    '$ansiEscapePattern',
-    '[regex]::Replace($details, $ansiEscapePattern, '''')'
-)) {
-    if (-not $graphicalInstaller.Contains($requiredContract)) {
-        throw "Tray installer plain-text output contract is missing '$requiredContract'."
+$silentBranch = $graphicalInstallerAst.Find({
+    param($node)
+    $node -is [Management.Automation.Language.IfStatementAst] -and
+    $node.Clauses[0].Item1.Extent.Text -eq '$Silent' -and
+    $node.Extent.Text.Contains('Get-CurrentSessionUserSid')
+}, $false)
+if (-not $silentBranch) {
+    throw 'Tray installer silent user selection was not found.'
+}
+$silentTestRoot = Join-Path ([IO.Path]::GetTempPath()) (
+    'xucRunTraySilentUserTest-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $silentTestRoot | Out-Null
+try {
+    # The branch ends with exit, so each case runs in its own process.
+    $silentNotice = Join-Path $silentTestRoot 'diagnostic.log'
+    $silentRecord = Join-Path $silentTestRoot 'user.txt'
+    $silentScript = Join-Path $silentTestRoot 'case.ps1'
+    foreach ($case in @(
+        @{ Name = 'an eligible session user'; SessionSid = 'S-1-5-21-2'; User = 'S-1-5-21-2' },
+        @{ Name = 'no session user'; SessionSid = ''; User = '' },
+        @{ Name = 'an ineligible session user'; SessionSid = 'S-1-5-21-9'; User = '' }
+    )) {
+        Remove-Item -LiteralPath $silentNotice, $silentRecord -Force `
+            -ErrorAction SilentlyContinue
+        [IO.File]::WriteAllText($silentScript, @"
+`$Silent = `$true
+`$DiagnosticLogPath = '$silentNotice'
+`$users = @(
+    [pscustomobject]@{ Sid = 'S-1-5-21-1' },
+    [pscustomobject]@{ Sid = 'S-1-5-21-2' })
+function Get-CurrentSessionUserSid {
+    if ('$($case.SessionSid)') { return '$($case.SessionSid)' }
+    return `$null
+}
+function Invoke-TrayInstallation {
+    param(`$User)
+    [IO.File]::WriteAllText('$silentRecord', [string]`$User.Sid)
+    return [pscustomobject]@{ Details = '' }
+}
+$($silentBranch.Extent.Text)
+exit 3
+"@)
+        & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass `
+            -File $silentScript | Out-Null
+        if ($LASTEXITCODE -ne 0 -or
+            -not (Test-Path -LiteralPath $silentRecord -PathType Leaf) -or
+            [IO.File]::ReadAllText($silentRecord) -ne $case.User -or
+            (Test-Path -LiteralPath $silentNotice -PathType Leaf) -ne
+                ($case.User -eq '')) {
+            throw "Silent Tray installation handles $($case.Name) incorrectly."
+        }
     }
+}
+finally {
+    Remove-Item -LiteralPath $silentTestRoot -Recurse -Force
+}
+$readChildProcessOutputFunction = $graphicalInstallerAst.Find({
+    param($node)
+    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -eq 'Read-ChildProcessOutput'
+}, $false)
+if (-not $readChildProcessOutputFunction) {
+    throw 'Tray installer child-output reader was not found.'
+}
+$childOutputTestRoot = Join-Path ([IO.Path]::GetTempPath()) (
+    'xucRunTrayChildOutputTest-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $childOutputTestRoot | Out-Null
+try {
+    # ESC[31;1m, "A", one non-ASCII byte of the OEM code page, ESC[0m.
+    $childOutputPath = Join-Path $childOutputTestRoot 'stderr.log'
+    [IO.File]::WriteAllBytes($childOutputPath, [byte[]](
+        0x1B, 0x5B, 0x33, 0x31, 0x3B, 0x31, 0x6D, 0x41, 0x81, 0x1B, 0x5B, 0x30, 0x6D))
+    $expectedChildOutput = [Text.Encoding]::GetEncoding(
+        [int](Get-ItemProperty -LiteralPath `
+            'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage').OEMCP).GetString(
+        [byte[]](0x41, 0x81))
+    . ([scriptblock]::Create($readChildProcessOutputFunction.Extent.Text))
+    if ((Read-ChildProcessOutput -Path $childOutputPath) -cne $expectedChildOutput -or
+        (Read-ChildProcessOutput -Path (
+            Join-Path $childOutputTestRoot 'missing.log')) -ne '') {
+        throw 'Tray installer does not turn child process output into readable plain text.'
+    }
+}
+finally {
+    Remove-Item -LiteralPath $childOutputTestRoot -Recurse -Force
 }
 foreach ($requiredContract in @(
     'Get-InstalledTrayProcessUserSids',
@@ -532,7 +630,6 @@ $installerScript = [IO.File]::ReadAllText(
 foreach ($forbidden in @(
     'New-Service',
     'sc.exe create',
-    'xucRunBroker.exe',
     'xucRunApproval.exe'
 )) {
     if ($installerScript.Contains($forbidden)) {
@@ -543,11 +640,86 @@ if ($installerScript -match
     'New-ItemProperty[\s\S]{0,300}SensitiveClientSignerSha256') {
     throw 'Tray installer must not modify the xucRun broker signer binding.'
 }
+if (-not $installerScript.Contains(
+        'Get-BrokerProtocolVersion -Path $installedBroker')) {
+    throw 'Tray installer must read the installed broker protocol without modifying Core.'
+}
+$installerTokens = $null
+$installerErrors = $null
+$installerAst = [Management.Automation.Language.Parser]::ParseInput(
+    $installerScript, [ref]$installerTokens, [ref]$installerErrors)
+$isFunctionDefinition = {
+    param($node)
+    $node -is [Management.Automation.Language.FunctionDefinitionAst]
+}
+# The installer calls its functions from script scope; a nested definition is invisible there.
+$scriptScopeFunctions = @($installerAst.FindAll($isFunctionDefinition, $false))
+if ($scriptScopeFunctions.Count -ne
+    @($installerAst.FindAll($isFunctionDefinition, $true)).Count) {
+    throw 'Tray installer must define all of its functions at script scope.'
+}
+$uninstallBranch = $installerAst.Find({
+    param($node)
+    $node -is [Management.Automation.Language.IfStatementAst] -and
+    $node.Clauses[0].Item1.Extent.Text -eq '$Uninstall' -and
+    $node.Extent.Text.Contains('Write-TrayUninstallDiagnostic')
+}, $false)
+if (-not $uninstallBranch) {
+    throw 'Tray installer uninstall failure handling was not found.'
+}
+foreach ($noSuccessDialog in @($true, $false)) {
+    $uninstallCalls = [Collections.Generic.List[string]]::new()
+    $uninstallFailure = $null
+    try {
+        & ([scriptblock]::Create(@"
+param(`$NoSuccessDialog, `$uninstallCalls)
+`$Uninstall = `$true
+function Assert-SupportedPowerShell { throw 'Simulated uninstall failure.' }
+function Write-TrayUninstallDiagnostic { `$uninstallCalls.Add('log'); return 'log' }
+function Show-TrayUninstallFailure { `$uninstallCalls.Add('dialog') }
+$($uninstallBranch.Extent.Text)
+"@)) $noSuccessDialog $uninstallCalls
+    }
+    catch {
+        $uninstallFailure = $_
+    }
+    $expectedUninstallCalls = if ($noSuccessDialog) { 'log' } else { 'log dialog' }
+    if (-not $uninstallFailure -or
+        $uninstallFailure.Exception.Message -cne 'Simulated uninstall failure.' -or
+        ($uninstallCalls -join ' ') -cne $expectedUninstallCalls) {
+        throw 'A failed Tray uninstall must always write its log and keep its error.'
+    }
+}
+$protocolReader = $scriptScopeFunctions |
+    Where-Object Name -eq 'Get-BrokerProtocolVersion' |
+    Select-Object -First 1
+if (-not $protocolReader) {
+    throw 'Tray installer must define Get-BrokerProtocolVersion at script scope.'
+}
+$protocolTestRoot = Join-Path ([IO.Path]::GetTempPath()) (
+    'xucRunTrayProtocolTest-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $protocolTestRoot | Out-Null
+try {
+    $brokerStandIn = Join-Path $protocolTestRoot 'broker.cmd'
+    [IO.File]::WriteAllText(
+        $brokerStandIn,
+        "@echo xucRunBroker protocol $manifestProtocolVersion`r`n",
+        [Text.Encoding]::ASCII)
+    Invoke-Expression $protocolReader.Extent.Text
+    if ((Get-BrokerProtocolVersion -Path $brokerStandIn) -ne $manifestProtocolVersion) {
+        throw 'Tray installer does not read the broker protocol version correctly.'
+    }
+}
+finally {
+    Remove-Item -LiteralPath $protocolTestRoot -Recurse -Force
+}
 $coreInstaller = [IO.File]::ReadAllText(
     (Join-Path $repositoryRoot '..\xucRun-Core\Install-xucRun.ps1'))
 foreach ($requiredContract in @(
     'Assert-TrayCompatibleWithCorePackage',
-    'registeredTrayVersion -ne $ProductVersion',
+    'BrokerProtocolVersion',
+    'Get-BrokerProtocolVersion -Path $PackageBrokerPath',
+    "XUCRUN_TRAY_PROTOCOL_COMPATIBILITY=",
     'does not use the Core package signer'
 )) {
     if (-not $coreInstaller.Contains($requiredContract)) {
@@ -576,7 +748,7 @@ function Test-LegalFileLifecycle {
 
     $validationStart = $InstallerScript.IndexOf('$payload = @(')
     $validationEnd = $InstallerScript.IndexOf(
-        'Assert-SelectableUser -Sid $UserSid', $validationStart)
+        'if ($UserSid) {', $validationStart)
     $installStart = $InstallerScript.IndexOf('$staging = Join-Path $programFiles (')
     $installEnd = $InstallerScript.IndexOf(
         'Write-Host "xucRun Tray $($manifest.productVersion) installed', $installStart)
@@ -606,7 +778,11 @@ function Test-LegalFileLifecycle {
     }
     function Set-TrayUninstallRegistryAcl {}
     function New-ItemProperty {}
-    function Start-StatusTaskIfUserLoggedOn { param([string]$Sid) return 'Deferred' }
+    function Start-StatusTaskIfUserLoggedOn {
+        param([string]$Sid)
+        if (-not $Sid) { throw 'A Tray start was requested without a user.' }
+        return 'Deferred'
+    }
 
     $testRoot = Join-Path ([IO.Path]::GetTempPath()) (
         'xucRun-Tray-legal-test-' + [Guid]::NewGuid().ToString('N'))
@@ -661,6 +837,14 @@ function Test-LegalFileLifecycle {
             (Test-Path -LiteralPath $legalDirectory)) {
             throw 'The simulated first installation did not roll back its new legal directory.'
         }
+        # The injected task failure stays active: no logon task may be touched.
+        $UserSid = ''
+        Invoke-Expression $installation
+        if ($startDisposition -ne 'NotConfigured' -or
+            -not (Test-Path -LiteralPath $installedTray -PathType Leaf)) {
+            throw 'Installation without a user did not install the Tray without autostart.'
+        }
+        $UserSid = 'S-1-5-21-1-2-3-1001'
         $failTask = $false
         Invoke-Expression $installation
         foreach ($name in @('LICENSE', 'NOTICE')) {

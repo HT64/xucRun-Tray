@@ -207,10 +207,9 @@ if ($SkipInstaller) {
         }
     )
     [ordered]@{
-        schemaVersion = 2
+        schemaVersion = 3
         component = 'xucRun-Tray'
         productVersion = $productVersion
-        requiredCoreProductVersion = $productVersion
         protocolVersion = $protocolVersion
         coreCommit = $coreCommit
         signingPolicy = 'same-as-installed-core'
