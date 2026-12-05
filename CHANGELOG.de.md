@@ -5,6 +5,30 @@
 Dieses Änderungsprotokoll beschreibt ausschließlich Änderungen, die für Anwender von xucRun Tray
 relevant sind. Interne Entwicklungs- und Veröffentlichungsabläufe werden nicht aufgeführt.
 
+## [0.9.2.1] - 2026-12-05
+
+### Hinzugefügt
+
+- Der Installer unterstützt mit `/silent` eine unbeaufsichtigte Installation ohne Fenster, wie sie
+  Paketmanager und Skripte benötigen. Er richtet den Autostart für den geeigneten Benutzer der
+  aktiven Windows-Sitzung ein; gibt es keinen solchen Benutzer, installiert er xucRun Tray ohne
+  Autostart. Fehler meldet er über den Exitcode und vermerkt sie in einem Diagnoseprotokoll.
+  Zusätzlich registriert er eine dialogfreie Deinstallation, die Fehler ebenfalls protokolliert.
+  Mit `/?`, `/help`, `-?`, `-h` oder `--help` zeigt er seine Aufrufparameter an.
+- `xucRunTray /info` zeigt die Broker-Protokollversion an, die über die Kompatibilität mit xucRun
+  entscheidet.
+
+### Geändert
+
+- Der Installer prüft die Kompatibilität mit xucRun Core anhand der Broker-Protokollversion statt
+  anhand einer exakt übereinstimmenden Produktversion. Kompatible Core- und Tray-Versionen können
+  dadurch unabhängig voneinander aktualisiert werden.
+
+### Behoben
+
+- Fehlermeldungen eines fehlgeschlagenen Installationsschritts zeigt der Installer mit korrekten
+  Umlauten an.
+
 ## [0.9.2.0] - 2026-12-04
 
 ### Geändert
@@ -221,6 +245,7 @@ ausgeführt wird. Eine Aktualisierung von xucRun und xucRun Tray auf diese Versi
 
 - Dies ist die erste öffentliche Veröffentlichung von xucRun Tray.
 
+[0.9.2.1]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.2.1
 [0.9.2.0]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.2.0
 [0.9.1.10]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.10
 [0.9.1.9]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.9
