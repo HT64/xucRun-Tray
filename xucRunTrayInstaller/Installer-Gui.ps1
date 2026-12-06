@@ -4,7 +4,7 @@ Runs the localized graphical xucRun Tray installation workflow.
 
 .DESCRIPTION
 Validates the embedded package manifest and hashes, the installed xucRun
-version, signer, and broker authorization, then displays a German or English
+broker protocol, signer, and broker authorization, then displays a German or English
 Windows Forms interface. It lists eligible local profiles, shows the Core
 certificate and existing Tray state, states whether the run installs, repairs,
 or updates xucRun Tray, and lets the user choose the installer
@@ -25,6 +25,11 @@ helper so the payload uses the installed Core identity, revalidates hashes,
 and invokes the machine installer first for validation and then installation.
 The process and uninstallation information explains the Core-then-Tray repair
 order when the recorded PowerShell installation is removed or relocated.
+With Silent, the same package and Core checks run without windows or prompts.
+The Tray user is the active interactive session user if that account is an
+eligible local profile. Otherwise the Tray is installed without configuring
+autostart, no other account is chosen, and a notice is written to
+DiagnosticLogPath.
 
 .PARAMETER PackageDirectory
 Mandatory directory containing TrayPackage.json, LICENSE, NOTICE, the complete
@@ -37,10 +42,17 @@ is checked when local payload signing is required.
 
 .PARAMETER DiagnosticLogPath
 Mandatory path where an unhandled-error trap attempts to write diagnostic
-details before showing an error dialog and exiting with code 1603.
+details before showing an error dialog and exiting with code 1603. A
+successful Silent run without an eligible session user writes its notice
+about the omitted autostart there.
 
 .PARAMETER PowerShellPath
 Specifies the PowerShell executable selected and validated by the native installer.
+
+.PARAMETER Silent
+Runs installation without displaying or requiring interactive UI. This mode is
+used by the native installer's /silent switch. Autostart is configured only
+for an eligible active session user; without one, installation still succeeds.
 
 .EXAMPLE
 .\Installer-Gui.ps1 -PackageDirectory 'C:\ProgramData\xucRunTrayPackage' `
@@ -50,6 +62,15 @@ Specifies the PowerShell executable selected and validated by the native install
 
 Opens the localized installer, validates the package and installed Core, and
 allows an eligible local user to be selected.
+
+.EXAMPLE
+.\Installer-Gui.ps1 -PackageDirectory 'C:\ProgramData\xucRunTrayPackage' `
+    -InstallerPath 'C:\Installers\xucRun-Tray.exe' `
+    -DiagnosticLogPath 'C:\ProgramData\xucRunTray-install.log' `
+    -PowerShellPath 'C:\Program Files\PowerShell\7\pwsh.exe' -Silent
+
+Installs unattended and configures autostart for the active interactive
+session user if that account is eligible.
 
 .NOTES
 Intended for an elevated Windows installer process. The native installer obtains
@@ -71,7 +92,8 @@ param(
     [Parameter(Mandatory)][string]$PackageDirectory,
     [Parameter(Mandatory)][string]$InstallerPath,
     [Parameter(Mandatory)][string]$DiagnosticLogPath,
-    [Parameter(Mandatory)][string]$PowerShellPath
+    [Parameter(Mandatory)][string]$PowerShellPath,
+    [switch]$Silent
 )
 
 $ErrorActionPreference = 'Stop'
@@ -99,12 +121,14 @@ trap {
     }
     catch {
     }
-    try {
-        Add-Type -AssemblyName System.Windows.Forms
-        [Windows.Forms.MessageBox]::Show(
-            $details, 'xucRun Tray Installer', 'OK', 'Error') | Out-Null
-    }
-    catch {
+    if (-not $Silent) {
+        try {
+            Add-Type -AssemblyName System.Windows.Forms
+            [Windows.Forms.MessageBox]::Show(
+                $details, 'xucRun Tray Installer', 'OK', 'Error') | Out-Null
+        }
+        catch {
+        }
     }
     exit 1603
 }
@@ -345,7 +369,7 @@ $texts = @{
     de = @{
         Title = 'xucRun Tray installieren'
         Heading = 'Optionales xucRun Tray-Add-on'
-        Description = 'Installiert die zur vorhandenen xucRun-Version passende Status- und Bedienoberfläche.'
+        Description = 'Installiert die zum vorhandenen xucRun-Brokerprotokoll passende Status- und Bedienoberfläche.'
         SettingsTab = 'Einstellungen'
         DetailsTab = 'Ablauf und Deinstallation'
         Language = 'Installationssprache'
@@ -355,7 +379,7 @@ $texts = @{
         PowerShell = 'PowerShell für Installation'
         PowerShellHint = 'Die gewählte PowerShell-Installation wird für Installation, Deinstallation und Autostartwartung gespeichert.'
         Version = 'Paketversion'
-        CoreVersion = 'Installierte xucRun-Version: {0} (kompatibel)'
+        CoreVersion = 'Installierte xucRun-Version: {0} (Brokerprotokoll {1}, kompatibel)'
         CoreCertificate = "Core-Zertifikat für die Tray-Signierung:`r`nName: {0}`r`nGültig seit: {1}   Gültig bis: {2}`r`nFingerabdruck: {3}"
         InstalledTray = "Installierte Tray-Version: {0}`r`nInstalliert/zuletzt aktualisiert: {1}`r`nBei der letzten Installation verwendete PowerShell: {2}"
         RepairNotice = 'Die Installation wird mit den gewählten Einstellungen repariert.'
@@ -379,7 +403,7 @@ xucRun Tray zeigt Statusinformationen an und ruft vorhandene Verwaltungsfunktion
         ReadmeOpenFailed = 'Die README konnte nicht über den Windows-Desktop geöffnet werden. Öffnen Sie diese Adresse in Ihrem Browser:'
         LicenseReadFailed = 'Lizenztext oder Hinweise konnten nicht gelesen werden. Die Installation kann nicht fortgesetzt werden.'
         Ready = 'Bereit.'
-        Working = 'Paket, xucRun-Version und Signaturen werden geprüft ...'
+        Working = 'Paket, Brokerprotokoll und Signaturen werden geprüft ...'
         Signing = 'Das Tray wird mit dem vorhandenen lokalen xucRun-Zertifikat signiert ...'
         Installing = 'Tray-Dateien und Anmeldeaufgabe werden eingerichtet ...'
         SuccessStarted = 'xucRun Tray wurde erfolgreich installiert und für {0} gestartet.'
@@ -389,13 +413,13 @@ xucRun Tray zeigt Statusinformationen an und ruft vorhandene Verwaltungsfunktion
         Failure = 'Die Installation ist fehlgeschlagen.'
         NoUsers = 'Es wurde kein auswählbares lokales Benutzerprofil gefunden.'
         CoreMissing = 'Eine unterstützte xucRun-Installation wurde nicht gefunden.'
-        CoreVersionMismatch = 'Dieses Tray-Paket benötigt xucRun {0}. Installiert ist xucRun {1}.'
+        CoreProtocolMismatch = 'Dieses Tray-Paket benötigt Brokerprotokoll {0}. Das installierte xucRun {1} stellt Brokerprotokoll {2} bereit.'
         CoreInvalid = 'Die installierte xucRun-Version besitzt keine passende, überprüfbare Signatur und Brokerbindung.'
         SignerMismatch = 'Die ursprünglichen Paketsignaturen stimmen nicht mit dem Installer überein.'
         Details = @'
-Das Add-on setzt eine bereits installierte xucRun-Version mit exakt gleicher Produktversion
-voraus. Vor Anzeige dieser Oberfläche wurden Version, Signatur und Brokerbindung geprüft. Tray und
-xucRun müssen denselben vertrauenswürdigen Signierer verwenden.
+Das Add-on setzt eine installierte xucRun-Version mit demselben Brokerprotokoll voraus. Vor Anzeige
+dieser Oberfläche wurden Protokollversion, Signatur und Brokerbindung geprüft. Tray und xucRun
+müssen denselben vertrauenswürdigen Signierer verwenden.
 
 Wenn xucRun bei der Installation mit einem rechnerlokalen Zertifikat neu signiert wurde,
 verwendet dieser Installer denselben bereits vorhandenen, nicht exportierbaren privaten Schlüssel
@@ -425,7 +449,7 @@ unverändert geblieben sind.
     en = @{
         Title = 'Install xucRun Tray'
         Heading = 'Optional xucRun Tray add-on'
-        Description = 'Installs the status and control interface matching the existing xucRun version.'
+        Description = 'Installs the status and control interface matching the existing xucRun broker protocol.'
         SettingsTab = 'Settings'
         DetailsTab = 'Process and uninstallation'
         Language = 'Installer language'
@@ -435,7 +459,7 @@ unverändert geblieben sind.
         PowerShell = 'PowerShell for installation'
         PowerShellHint = 'The selected PowerShell installation is recorded for installation, uninstallation, and autostart maintenance.'
         Version = 'Package version'
-        CoreVersion = 'Installed xucRun version: {0} (compatible)'
+        CoreVersion = 'Installed xucRun version: {0} (broker protocol {1}, compatible)'
         CoreCertificate = "Core certificate used for Tray signing:`r`nName: {0}`r`nValid from: {1}   Valid until: {2}`r`nThumbprint: {3}"
         InstalledTray = "Installed Tray version: {0}`r`nInstalled/last updated: {1}`r`nPowerShell used for the last installation: {2}"
         RepairNotice = 'The installation will be repaired with the selected settings.'
@@ -459,7 +483,7 @@ xucRun Tray displays status information and invokes existing xucRun management f
         ReadmeOpenFailed = 'The README could not be opened through the Windows desktop. Open this address in your browser:'
         LicenseReadFailed = 'The license text or notices could not be read. Installation cannot continue.'
         Ready = 'Ready.'
-        Working = 'Validating package, xucRun version, and signatures ...'
+        Working = 'Validating package, broker protocol, and signatures ...'
         Signing = 'Signing Tray with the existing local xucRun certificate ...'
         Installing = 'Installing Tray files and logon task ...'
         SuccessStarted = 'xucRun Tray was installed successfully and started for {0}.'
@@ -469,11 +493,11 @@ xucRun Tray displays status information and invokes existing xucRun management f
         Failure = 'Installation failed.'
         NoUsers = 'No selectable local user profile was found.'
         CoreMissing = 'A supported xucRun installation was not found.'
-        CoreVersionMismatch = 'This Tray package requires xucRun {0}. The installed version is xucRun {1}.'
+        CoreProtocolMismatch = 'This Tray package requires broker protocol {0}. Installed xucRun {1} provides broker protocol {2}.'
         CoreInvalid = 'The installed xucRun version does not have a matching, verifiable signature and broker binding.'
         SignerMismatch = 'The original package signatures do not match the installer.'
         Details = @'
-The add-on requires an installed xucRun with the exact same product version. Its version,
+The add-on requires an installed xucRun with the same broker protocol. Its protocol version,
 signature, and broker binding were validated before this interface was shown. Tray and xucRun
 must use the same trusted signer.
 
@@ -675,26 +699,39 @@ catch {
     throw "$($t.LicenseReadFailed)`r`n`r`n$($_.Exception.Message)"
 }
 
+function Read-ChildProcessOutput {
+    param([Parameter(Mandatory)][string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        return ''
+    }
+    # A hidden child console writes redirected text in the system OEM code page,
+    # and PowerShell 7 adds ANSI color sequences to its error output.
+    $encoding = try {
+        [Text.Encoding]::GetEncoding([int](Get-ItemProperty -LiteralPath `
+            'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage').OEMCP)
+    }
+    catch {
+        [Console]::OutputEncoding
+    }
+    $text = $encoding.GetString([IO.File]::ReadAllBytes($Path))
+    return [regex]::Replace($text, "$([char]27)\[[0-?]*[ -/]*[@-~]", '')
+}
+
 function Invoke-HiddenPowerShell {
     param([Parameter(Mandatory)][string[]]$Arguments)
     $powershell = $PowerShellPath
     $id = [Guid]::NewGuid().ToString('N')
     $stdout = Join-Path $PackageDirectory "$id.stdout.log"
     $stderr = Join-Path $PackageDirectory "$id.stderr.log"
-    $ansiEscapePattern = "$([char]27)\[[0-?]*[ -/]*[@-~]"
     try {
         $process = Start-Process -FilePath $powershell -ArgumentList $Arguments `
             -WindowStyle Hidden -RedirectStandardOutput $stdout `
             -RedirectStandardError $stderr -Wait -PassThru
         $details = @(
-            if (Test-Path -LiteralPath $stderr) {
-                Get-Content -LiteralPath $stderr -Raw
-            }
-            if (Test-Path -LiteralPath $stdout) {
-                Get-Content -LiteralPath $stdout -Raw
-            }
+            Read-ChildProcessOutput -Path $stderr
+            Read-ChildProcessOutput -Path $stdout
         ) -join "`r`n"
-        $details = [regex]::Replace($details, $ansiEscapePattern, '')
         return [pscustomobject]@{
             ExitCode = $process.ExitCode
             Details = $details.Trim()
@@ -703,6 +740,78 @@ function Invoke-HiddenPowerShell {
     finally {
         Remove-Item -LiteralPath $stdout, $stderr -Force `
             -ErrorAction SilentlyContinue
+    }
+}
+
+function Invoke-TrayInstallation {
+    # Without a user, the Tray is installed without configuring autostart.
+    param($User)
+
+    $coreSigner = $coreState.Signer
+    $payloadPaths = @($manifest.files | ForEach-Object {
+        Join-Path $PackageDirectory ($_.path -replace '/', '\')
+    })
+    $payloadSignatures = @($payloadPaths | ForEach-Object {
+        Get-PackageSignature -Path $_
+    })
+    $requiresLocalSigning = @($payloadSignatures | Where-Object {
+        -not $_.SignerCertificate -or
+        $_.SignerCertificate.Thumbprint -ne $coreSigner.Thumbprint
+    }).Count -ne 0
+    if ($requiresLocalSigning) {
+        $installerSignature = Get-PackageSignature -Path $InstallerPath
+        $unsignedPayload = @($payloadSignatures | Where-Object {
+            $_.Status -eq [Management.Automation.SignatureStatus]::NotSigned
+        }).Count -eq $payloadSignatures.Count
+        $publisherPayload = $installerSignature.SignerCertificate -and
+            @($payloadSignatures | Where-Object {
+                -not $_.SignerCertificate -or
+                $_.SignerCertificate.Thumbprint -ne
+                    $installerSignature.SignerCertificate.Thumbprint
+            }).Count -eq 0
+        if (-not $unsignedPayload -and -not $publisherPayload) {
+            throw $t.SignerMismatch
+        }
+        $signResult = Invoke-HiddenPowerShell -Arguments @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+            ('"' + (Join-Path $PackageDirectory `
+                'Sign-xucRunTrayPackage.ps1') + '"'),
+            '-PackageDirectory', ('"' + $PackageDirectory + '"')
+        )
+        if ($signResult.ExitCode -ne 0) {
+            throw "Local Tray signing failed.`r`n$($signResult.Details)"
+        }
+        foreach ($payloadPath in $payloadPaths) {
+            $payloadSigner = Get-Signer -Path $payloadPath
+            if ($payloadSigner.Thumbprint -ne $coreSigner.Thumbprint) {
+                throw $t.SignerMismatch
+            }
+        }
+    }
+
+    $installArguments = @(
+        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
+        ('"' + (Join-Path $PackageDirectory 'Install-xucRunTray.ps1') + '"'),
+        '-PackageDirectory', ('"' + $PackageDirectory + '"')
+    )
+    if ($User) {
+        $installArguments += '-UserSid', ('"' + $User.Sid + '"')
+    }
+    $installResult = Invoke-HiddenPowerShell -Arguments $installArguments
+    if ($installResult.ExitCode -ne 0) {
+        throw "Tray installation failed.`r`n$($installResult.Details)"
+    }
+    $startDisposition = if ($installResult.Details -match
+        '(?m)^XUCRUN_TRAY_START_DISPOSITION=(Started|Deferred|Failed|NotConfigured)\s*$') {
+        $Matches[1]
+    }
+    else {
+        'Failed'
+    }
+    return [pscustomobject]@{
+        User = $User
+        StartDisposition = $startDisposition
+        Details = $installResult.Details
     }
 }
 
@@ -792,10 +901,7 @@ function Get-CompatibleCoreState {
         throw $t.CoreMissing
     }
     $version = (Get-Item -LiteralPath $CorePath).VersionInfo.ProductVersion
-    if ($version -ne $Manifest.requiredCoreProductVersion) {
-        throw ($t.CoreVersionMismatch -f
-            $Manifest.requiredCoreProductVersion, $version)
-    }
+    $brokerPath = Join-Path ([IO.Path]::GetDirectoryName($CorePath)) 'xucRunBroker.exe'
 
     try {
         $signer = Get-Signer -Path $CorePath
@@ -825,6 +931,25 @@ function Get-CompatibleCoreState {
             [Convert]::ToBase64String($actualSigner)) {
             throw $t.CoreInvalid
         }
+        $brokerSigner = Get-Signer -Path $brokerPath
+        if ($brokerSigner.Thumbprint -ne $signer.Thumbprint) {
+            throw $t.CoreInvalid
+        }
+        $output = @(& $brokerPath /version 2>&1)
+        if ($LASTEXITCODE -ne 0) {
+            throw $t.CoreInvalid
+        }
+        $protocolText = ($output -join "`n").Trim()
+        if ($protocolText -notmatch '^xucRunBroker protocol ([1-9]\d*)$') {
+            throw $t.CoreInvalid
+        }
+        [uint32]$protocolVersion = 0
+        if (-not [uint32]::TryParse(
+                $Matches[1], [ref]$protocolVersion) -or
+            $protocolVersion -ne [uint32]$Manifest.protocolVersion) {
+            throw ($t.CoreProtocolMismatch -f
+                $Manifest.protocolVersion, $version, $protocolVersion)
+        }
     }
     catch {
         if ($_.Exception.Message -eq $t.CoreInvalid) {
@@ -835,6 +960,7 @@ function Get-CompatibleCoreState {
 
     return [pscustomobject]@{
         Version = $version
+        ProtocolVersion = $protocolVersion
         Signer = $signer
     }
 }
@@ -848,6 +974,16 @@ $programFiles = [Environment]::GetFolderPath(
 $installedCore = Join-Path $programFiles 'xucRun\xucRun.exe'
 $installedApproval = Join-Path $programFiles 'xucRun\xucRunApproval.exe'
 try {
+    [uint32]$manifestProtocolVersion = 0
+    if ($manifest.schemaVersion -ne 3 -or
+        $manifest.component -ne 'xucRun-Tray' -or
+        -not [uint32]::TryParse(
+            [string]$manifest.protocolVersion, [ref]$manifestProtocolVersion) -or
+        $manifestProtocolVersion -eq 0 -or
+        $manifest.signingPolicy -ne 'same-as-installed-core') {
+        throw $t.CoreInvalid
+    }
+    $manifest.protocolVersion = $manifestProtocolVersion
     Assert-ManifestHashes -Manifest $manifest
     $coreState = Get-CompatibleCoreState -CorePath $installedCore `
         -Manifest $manifest
@@ -857,13 +993,18 @@ try {
     }
 }
 catch {
-    [Windows.Forms.MessageBox]::Show(
-        $_.Exception.Message, $t.Title, 'OK', 'Error') |
-        Out-Null
-    exit 1603
+    if ($Silent) {
+        throw
+    }
+    else {
+        [Windows.Forms.MessageBox]::Show(
+            $_.Exception.Message, $t.Title, 'OK', 'Error') |
+            Out-Null
+        exit 1603
+    }
 }
 $users = @(Get-SelectableUsers)
-if ($users.Count -eq 0) {
+if ($users.Count -eq 0 -and -not $Silent) {
     [Windows.Forms.MessageBox]::Show($t.NoUsers, $t.Title, 'OK', 'Error') |
         Out-Null
     exit 1603
@@ -871,6 +1012,35 @@ if ($users.Count -eq 0) {
 $installedTrayState = Get-InstalledTrayState
 $certificateName = $coreState.Signer.GetNameInfo(
     [Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
+
+if ($Silent) {
+    # Only the session user may receive autostart; no other account is chosen.
+    $currentSessionUserSid = Get-CurrentSessionUserSid
+    $selectedUser = @($users | Where-Object {
+        $_.Sid -eq $currentSessionUserSid
+    })
+    $result = if ($selectedUser.Count -eq 1) {
+        Invoke-TrayInstallation -User $selectedUser[0]
+    }
+    else {
+        Invoke-TrayInstallation
+    }
+    if (-not [string]::IsNullOrWhiteSpace($result.Details)) {
+        Write-Output $result.Details
+    }
+    if ($selectedUser.Count -ne 1) {
+        try {
+            Set-Content -LiteralPath $DiagnosticLogPath -Encoding UTF8 -Value (
+                'xucRun Tray was installed without configuring autostart because ' +
+                'the active Windows session has no eligible local user. Autostart ' +
+                'can be enabled later from the Tray menu or with ' +
+                '"xucRunTray.exe /enable-autostart".')
+        }
+        catch {
+        }
+    }
+    exit 0
+}
 
 function Get-SelectedCulture {
     return [Globalization.CultureInfo]::GetCultureInfo(
@@ -1169,7 +1339,8 @@ function Update-Language {
     $powerShellLabel.Text = $t.PowerShell
     $powerShellHint.Text = $t.PowerShellHint
     $version.Text = "$($t.Version): $($manifest.productVersion)"
-    $coreVersion.Text = $t.CoreVersion -f $coreState.Version
+    $coreVersion.Text = $t.CoreVersion -f @(
+        $coreState.Version, $coreState.ProtocolVersion)
     $certificateGroup.Text = $t.CertificateGroup
     $coreCertificate.Text = $t.CoreCertificate -f $certificateArguments
     $installedTray.Text = Get-InstalledTrayText
@@ -1232,67 +1403,9 @@ $installButton.Add_Click({
     try {
         $status.Text = $t.Working
         [Windows.Forms.Application]::DoEvents()
-        $coreSigner = $coreState.Signer
-        $payloadPaths = @($manifest.files | ForEach-Object {
-            Join-Path $PackageDirectory ($_.path -replace '/', '\')
-        })
-        $payloadSignatures = @($payloadPaths | ForEach-Object {
-            Get-PackageSignature -Path $_
-        })
-        $requiresLocalSigning = @($payloadSignatures | Where-Object {
-            -not $_.SignerCertificate -or
-            $_.SignerCertificate.Thumbprint -ne $coreSigner.Thumbprint
-        }).Count -ne 0
-        if ($requiresLocalSigning) {
-            $installerSignature = Get-PackageSignature -Path $InstallerPath
-            $unsignedPayload = @($payloadSignatures | Where-Object {
-                $_.Status -eq [Management.Automation.SignatureStatus]::NotSigned
-            }).Count -eq $payloadSignatures.Count
-            $publisherPayload = $installerSignature.SignerCertificate -and
-                @($payloadSignatures | Where-Object {
-                    -not $_.SignerCertificate -or
-                    $_.SignerCertificate.Thumbprint -ne
-                        $installerSignature.SignerCertificate.Thumbprint
-                }).Count -eq 0
-            if (-not $unsignedPayload -and -not $publisherPayload) {
-                throw $t.SignerMismatch
-            }
-            $status.Text = $t.Signing
-            [Windows.Forms.Application]::DoEvents()
-            $signResult = Invoke-HiddenPowerShell -Arguments @(
-                '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-                ('"' + (Join-Path $PackageDirectory `
-                    'Sign-xucRunTrayPackage.ps1') + '"'),
-                '-PackageDirectory', ('"' + $PackageDirectory + '"')
-            )
-            if ($signResult.ExitCode -ne 0) {
-                throw "Local Tray signing failed.`r`n$($signResult.Details)"
-            }
-            foreach ($payloadPath in $payloadPaths) {
-                $payloadSigner = Get-Signer -Path $payloadPath
-                if ($payloadSigner.Thumbprint -ne $coreSigner.Thumbprint) {
-                    throw $t.SignerMismatch
-                }
-            }
-        }
-        $status.Text = $t.Installing
-        [Windows.Forms.Application]::DoEvents()
         $selected = $userBox.SelectedItem
-        $installResult = Invoke-HiddenPowerShell -Arguments @(
-            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-            ('"' + (Join-Path $PackageDirectory 'Install-xucRunTray.ps1') + '"'),
-            '-PackageDirectory', ('"' + $PackageDirectory + '"'),
-            '-UserSid', ('"' + $selected.Sid + '"')
-        )
-        if ($installResult.ExitCode -ne 0) {
-            throw "Tray installation failed.`r`n$($installResult.Details)"
-        }
-        $startDisposition = if ($installResult.Details -match
-            '(?m)^XUCRUN_TRAY_START_DISPOSITION=(Started|Deferred|Failed)\s*$') {
-            $Matches[1]
-        } else {
-            'Failed'
-        }
+        $installResult = Invoke-TrayInstallation -User $selected
+        $startDisposition = $installResult.StartDisposition
         $status.Text = switch ($startDisposition) {
             'Started' { $t.SuccessStarted -f $selected.DisplayName }
             'Deferred' { $t.SuccessDeferred -f $selected.DisplayName }

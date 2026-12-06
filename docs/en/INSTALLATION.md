@@ -11,8 +11,8 @@ Approach: Guides users from a verified release package through graphical install
 - an x64 Windows system,
 - 64-bit Windows PowerShell 5.1 or a stable 64-bit PowerShell installation from version 7 onward
   that is available to all users,
-- administrator rights,
-- a supported xucRun installation with the exact same four-part product version,
+- administrator privileges,
+- a supported xucRun installation that the Tray installer recognizes as compatible,
 - the valid local signing certificate configured by that xucRun installation.
 
 For signing and installation, the installer supports 64-bit Windows PowerShell 5.1 and stable
@@ -23,8 +23,8 @@ user account only. This usually also applies to PowerShell installed from the Mi
 Before selection, the installer checks path protection, Microsoft signature, 64-bit architecture,
 and version. It checks the selected installation for the required cmdlets before continuing.
 
-The Tray installer verifies the version, installation paths, and signatures and locally signs the
-Tray components with the certificate already configured by xucRun.
+The Tray installer verifies the broker protocol, installation paths, and signatures and locally
+signs the Tray components with the certificate already configured by xucRun.
 
 ## Release package
 
@@ -65,10 +65,10 @@ not run the installer.
 ## Graphical installation
 
 Before opening the installation interface, the installer checks for a compatible xucRun
-installation. It verifies the required xucRun files, signatures, installation paths, version, and
-compatibility. A properly configured manual Core installation is not rejected solely because its
-Windows uninstall entry is missing. The installer stops with an error if xucRun is missing,
-incompatible, or unverifiable.
+installation. It verifies the required xucRun files, signatures, installation paths, broker
+protocol, and compatibility. A properly configured manual Core installation is not rejected
+solely because its Windows uninstall entry is missing. The installer stops with an error if
+xucRun is missing, incompatible, or unverifiable.
 
 ![Installer rejection when a supported xucRun installation is missing](images/unsupported-core-installation.png)
 
@@ -82,7 +82,7 @@ The selected PowerShell then starts the installation interface, performs signing
 and is recorded for later uninstallation and autostart maintenance. The installer:
 
 1. verifies its embedded package and product version;
-2. checks the installed xucRun version, files, signatures, and paths;
+2. checks the installed xucRun broker protocol, files, signatures, and paths;
 3. verifies that xucRun and xucRun Tray use the same signer identity;
 4. asks which existing local Windows user should start the Tray automatically;
 5. requires agreement to the license terms and acknowledgment of the security information;
@@ -97,8 +97,8 @@ the interactively signed-in user. It can be switched immediately to German or En
 selection affects only the installer interface and does not change the machine-wide xucRun
 application language.
 
-After successful installation, the installer shows the xucRun version and the local signing
-certificate, including its name, validity period, and thumbprint. If the selected user is signed
+After successful installation, the installer shows the local signing certificate used, including
+its name, validity period, and thumbprint. If the selected user is signed
 in, the Tray starts immediately through its non-elevated logon task; otherwise, it starts at that
 user's next Windows logon.
 
@@ -107,6 +107,36 @@ user's next Windows logon.
 The installer places `LICENSE-xucRun-Tray.txt` and `NOTICE-xucRun-Tray.txt` in
 `%ProgramFiles%\xucRun\Licenses`. These text files are not Authenticode-signed and are removed with
 the Tray.
+
+## Unattended installation
+
+Package managers and scripts can run the installer without interactive windows:
+
+```powershell
+.\xucRun-Tray-<Version>-x64.exe /silent
+```
+
+Silent mode performs the same PowerShell-host, package, Core-protocol, signer, and installation
+checks as the graphical workflow. It selects the first supported machine-wide PowerShell
+installation using the installer's normal deterministic order and configures Tray autostart for
+the eligible user of the active interactive Windows session. If no such user can be determined,
+for example because the installer runs as `LocalSystem` without a signed-in user, it installs
+xucRun Tray without autostart instead of selecting another account. Existing logon tasks remain
+in place. Autostart can then be enabled from the Tray
+menu or with `xucRunTray.exe /enable-autostart`, as described under
+[User account and autostart](../../README.md#user-account-and-autostart).
+
+The installer records an omitted autostart and failures in the diagnostic log
+`xucRun-Tray-Installer.log` in the temporary directory (`%TEMP%`) of the account it runs under;
+failures are also reported through the process exit code. No message boxes are displayed.
+Starting `/silent` constitutes the caller's unattended acknowledgment of the bundled license terms
+and security information.
+
+Apart from `/silent`, the installer only knows the help request: with `/?`, `/help`, `-?`, `-h`,
+or `--help`, it displays
+its parameters in a window without installing anything. Windows first asks for administrator
+privileges here as well. The installer rejects any other parameter without a message with exit
+code 87.
 
 ## Local signing
 
@@ -133,14 +163,17 @@ combined installation:
 
 `xucRunTray.exe /info` shows, among other details, the version, signer, language, and logon-task
 state. `xucRun.exe /audit` also checks the installed Tray files and signatures, uninstall
-registration, and per-user autostart tasks.
+registration, and existing per-user autostart tasks. A missing autostart task is not reported as
+a deviation.
 
 ## Update and repair
 
-xucRun and xucRun Tray require an exact four-part product-version match. When reinstalling the same
-xucRun version, the Tray can remain installed if its version and signing certificate still match.
-Remove xucRun Tray before changing versions. After updating the Core, install the Tray version with
-the same version number.
+xucRun and xucRun Tray are compatible when they use the same broker protocol version. Product
+versions may differ. `xucRun.exe /info` and `xucRunTray.exe /info` show the broker protocol
+version of the installed programs; the release notes state that of a release. A Core update with
+an unchanged broker protocol leaves the installed Tray
+usable. After a Core update that changes the protocol, install a Tray release with the matching
+protocol; the broker rejects the older Tray until then.
 
 To repair or reinstall the same version, run the Tray installer again and select the required local
 user. It validates the existing installation, briefly stops running Tray instances, and replaces
@@ -158,7 +191,7 @@ the same order repairs Tray uninstallation and autostart maintenance.
 ## Uninstall
 
 Remove **xucRun Tray** through its separate entry under **Installed apps** before uninstalling
-xucRun or updating it to another version.
+xucRun.
 
 Uninstalling through **Installed apps** uses the PowerShell installation selected during
 installation. If it is no longer available, run the matching Tray installer again to select and
@@ -173,8 +206,15 @@ $powerShell = (Get-Process -Id $PID).Path
   -Uninstall
 ```
 
-Run the command from an elevated supported PowerShell; it uses that PowerShell executable's full
-path. Manual uninstallation therefore does not specifically require Windows PowerShell 5.1.
+For unattended removal, add `-NoSuccessDialog`. The registered `QuietUninstallString` uses this
+option automatically so that package managers can uninstall xucRun Tray without success and error
+dialogs.
+
+Run the command from a supported PowerShell; it uses that PowerShell executable's full path, so
+manual uninstallation does not specifically require Windows PowerShell 5.1. When uninstallation is
+started without administrator privileges, it requests them itself through Windows UAC; this prompt
+also appears during an unattended removal. If it is declined, the installation remains unchanged
+and uninstallation ends with an error.
 
 Tray uninstallation removes Tray files, logon tasks, and the Tray uninstall entry. xucRun,
 including its broker service, local signing certificate, stored credentials, approvals, and
@@ -183,9 +223,10 @@ configuration, remains unchanged.
 ![Successful xucRun Tray uninstallation](images/uninstallation-success.png)
 
 When uninstall is started through **Installed apps**, its PowerShell window remains hidden. A
-failure appears in a visible dialog. When possible, the technical diagnostic log is stored under
-`%ProgramData%\xucRun\InstallerLogs`; the dialog shows its full path and can open the log folder.
-The log contains error, script, and system information but no stored passwords.
+failure appears in a visible dialog that shows the full path of the technical diagnostic log and
+can open the log folder. When possible, that log is stored under
+`%ProgramData%\xucRun\InstallerLogs`, including during an unattended removal, which displays no
+dialog. It contains error, script, and system information but no stored passwords.
 
 Use the [manual removal instructions](MANUAL_REMOVAL.md) only if normal uninstallation is
 unavailable or cannot complete.

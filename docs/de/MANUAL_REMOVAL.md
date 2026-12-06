@@ -11,7 +11,7 @@ Verwenden Sie dieses Verfahren nur, wenn die
 abgeschlossen werden kann.
 
 xucRun Tray ist eine optionale Komponente von xucRun. Seine Entfernung darf weder den xucRun Core
-noch Brokerdienst, Core-Konfiguration, Signaturzertifikat, gespeicherte Anmeldeinformationen,
+noch Brokerdienst, Core-Konfiguration, Signaturzertifikat, gespeicherte Anmeldedaten,
 Freigaben, Sicherungen oder Brokerdaten entfernen.
 
 Bereits geschriebene Windows-Ereignisse und externe Kopien werden nicht entfernt.
@@ -27,7 +27,7 @@ Bereits geschriebene Windows-Ereignisse und externe Kopien werden nicht entfernt
 | Geplante Aufgaben | `BrokerStatus-<Benutzer-SID>` | Für jeden eingerichteten Windows-Benutzer kann eine Aufgabe bestehen |
 | Deinstallationseintrag | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\xucRun Tray` | Rechnerweit |
 
-xucRun Tray erzeugt weder ein Zertifikat noch einen Brokerdienst, Anmeldeinformationen, Freigaben
+xucRun Tray erzeugt weder ein Zertifikat noch einen Brokerdienst, Anmeldedaten, Freigaben
 oder ein eigenes Produktdatenverzeichnis. Seine Deinstallationsdiagnose wird in das zum Core
 gehörende Verzeichnis `%ProgramData%\xucRun\InstallerLogs` geschrieben. Entfernen Sie dieses
 Verzeichnis nicht, solange der Core installiert bleibt.
@@ -160,7 +160,7 @@ Prüfen Sie nach einem Abbruch oder Fehler folgende normalerweise automatisch en
 - `%ProgramFiles%\xucRun\.xucRun-Tray-staging-<32 hexadezimale Zeichen>`;
 - `%ProgramFiles%\xucRun\.xucRun-Tray-backup-<32 hexadezimale Zeichen>`;
 - `%ProgramData%\xucRun-Tray-Installer-{GUID}` (GUID mit Bindestrichen und geschweiften Klammern);
-- `%TEMP%\xucRun-Tray-Installer.log` des Kontos, das den grafischen Installer gestartet hat.
+- `%TEMP%\xucRun-Tray-Installer.log` des Kontos, das den Installer gestartet hat.
 
 Vor dem Löschen eines einzelnen Bereitstellungs-, Sicherungs- oder Entpackverzeichnisses:
 
@@ -229,8 +229,8 @@ $trayLegalFilesPresent = @(
 
 Bei erfolgreicher Entfernung sind alle Eigenschaften mit dem Suffix `Present` gleich `False`.
 Bleibt der Core installiert, müssen seine Dateien, sein Dienst, seine Daten, sein Zertifikat, seine
-Anmeldeinformationen und sein Deinstallationseintrag unverändert vorhanden sein.
+Anmeldedaten und sein Deinstallationseintrag unverändert vorhanden sein.
 
-Soll anschließend auch der Core entfernt werden, folge erst nach abgeschlossener Tray-Entfernung
-dessen gesonderter
+Soll anschließend auch der Core entfernt werden, folgen Sie erst nach abgeschlossener
+Tray-Entfernung dessen gesonderter
 [Anleitung zur manuellen Entfernung](https://github.com/HT64/xucRun/blob/main/docs/de/MANUAL_REMOVAL.md).

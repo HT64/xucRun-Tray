@@ -54,7 +54,7 @@ approvals, or permissions for the broker service.
 xucRun Tray supports Windows 10 and Windows 11 on x64 systems. It requires:
 
 - an installed, supported xucRun;
-- currently, the exact same four-part product version as xucRun;
+- the same broker protocol version as the installed xucRun;
 - a signature created with the same valid local xucRun signing certificate as the installed
   xucRun;
 - an existing local Windows user profile for Tray autostart.
@@ -73,7 +73,7 @@ protection.
 
 ## Installation
 
-1. Install the exactly matching xucRun version first.
+1. Install xucRun first; the Tray installer checks whether it matches the Tray release.
 2. Download the Tray installer and `SHA256SUMS.txt` from the same
    [xucRun Tray release](https://github.com/HT64/xucRun-Tray/releases).
 3. Optionally compare the SHA-256 checksum and do not run the installer if it differs.
@@ -81,8 +81,9 @@ protection.
    for Tray autostart.
 
 The [installation guide](docs/en/INSTALLATION.md) covers supported PowerShell installations and
-their selection, package contents and verification, local signing, graphical installation,
-repair, update, and uninstallation. If normal uninstallation is unavailable, follow the
+their selection, package contents and verification, local signing, graphical and unattended
+installation, repair, update, and uninstallation. If normal
+uninstallation is unavailable, follow the
 [manual removal guide](docs/en/MANUAL_REMOVAL.md).
 
 ## Quick start
@@ -129,7 +130,7 @@ Hovering over the icon displays a tooltip with the current xucRun Tray status.
 
 ![xucRun Tray status tooltip](docs/en/images/tray-tooltip.png)
 
-If the Tray application itself is running with elevated rights, the Windows shield is also shown
+If the Tray application itself is running with elevated privileges, the Windows shield is also shown
 on the icon.
 
 ## Status display and menu
@@ -169,7 +170,7 @@ instead. Processes without a suitable visible window appear as grayed-out entrie
 Unavailable actions are disabled. Changes to credentials and approvals require the permissions
 and confirmations enforced by xucRun and Windows. **Disable service** asks for confirmation
 before disabling the xucRun service for all users. Disabling does not require administrator
-rights. When enabling it again, xucRun requests Windows UAC itself, re-enables the service, and
+privileges. When enabling it again, xucRun requests Windows UAC itself, re-enables the service, and
 starts it.
 
 The language selection changes the machine-wide xucRun configuration. **Automatic** follows each
@@ -222,7 +223,7 @@ arguments:
 valid and enabled, `1` when it is missing, disabled, or configured incorrectly, and `2` when its
 state cannot be determined reliably. `/info` displays only Tray program and installation details.
 Its shared program, signature, account, and configuration sections come from the same implementation
-as `xucRun /info` and show version, copyright, the Apache License 2.0, path, architecture, effective language and loaded
+as `xucRun /info` and show version, broker protocol version, copyright, the Apache License 2.0, path, architecture, effective language and loaded
 language DLL, signing certificate, account, SID, elevation, configuration file, and client logging.
 The common configuration section also identifies the public Tray maintenance script. The
 Tray-specific section then shows the Windows logon task without elevated privileges together with its state. Only
@@ -238,8 +239,8 @@ running Tray instance. Other arguments are rejected with an error message and
 
 ## Security considerations
 
-Install the matching xucRun version first and then install xucRun Tray only with its installer.
-The installer verifies the existing xucRun installation, product version, and signing certificate.
+Install a compatible xucRun version first and then install xucRun Tray only with its installer.
+The installer verifies the existing xucRun installation, broker protocol, and signing certificate.
 Do not copy the program files manually.
 
 xucRun Tray does not:
@@ -280,19 +281,25 @@ unfiltered. The action does not save a custom view or delete or configure events
 ## Troubleshooting
 
 - **The xucRun Tray icon does not appear:** Verify that the selected user has logged on after
-  installation and that `\xucRun\BrokerStatus-<SID>` exists in Task Scheduler.
-- **The installer rejects xucRun:** Verify the exact four-part versions, the supported xucRun
-  installation, and the registered xucRun installation path.
+  installation and that `\xucRun\BrokerStatus-<SID>` exists in Task Scheduler. If the task is
+  missing, autostart is not configured for that account, for example after an unattended
+  installation without a signed-in user or after disabling it from the menu. In that case, start
+  xucRun Tray manually as described under [Quick start](#quick-start) and enable the start at
+  Windows logon from the menu if required.
+- **The installer rejects xucRun:** The message states the reason. If the installed xucRun uses a
+  different broker protocol, update xucRun and xucRun Tray to their current versions. Otherwise
+  verify the supported xucRun installation and the registered xucRun installation path.
 - **Signing fails:** An xucRun installation signed with a machine-local certificate requires its
   existing non-exportable private key to remain available on that computer. The installer rejects
   packages whose Tray files are only partially or inconsistently signed.
 - **Communication is shown as degraded:** Check the broker service state and run the xucRun security
   diagnostics from the xucRun Tray menu or with `xucRun /audit`. The diagnostics check the
-  installed Tray files and signatures, uninstall registration, and per-user autostart tasks.
+  installed Tray files and signatures, uninstall registration, and existing per-user autostart
+  tasks.
 - **Menu actions are unavailable:** The broker service may be stopped, communication may be
   unavailable, or the current account may lack the required permissions.
-- **Tray cannot start after a manual file copy:** Use the installer. Version, protected path,
-  signing certificate, language resources, and the logon task form part of the supported
+- **Tray cannot start after a manual file copy:** Use the installer. The broker protocol, protected
+  path, signing certificate, language resources, and the logon task form part of the supported
   installation.
 
 ## Support the project

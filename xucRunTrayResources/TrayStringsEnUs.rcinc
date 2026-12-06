@@ -71,7 +71,7 @@
 	IDS_MENU_SERVICE_UNAVAILABLE, "Service unavailable"
 	IDS_MENU_EXIT_STATUS, "Exit status icon"
 	IDS_BROKER_STOP_INCOMPLETE, "The service accepted the stop request but did not stop.\n\n{0}"
-	IDS_BROKER_DISABLE_CONFIRM, "Disable the xucRun service for all users? Administrator rights are required to enable it again."
+	IDS_BROKER_DISABLE_CONFIRM, "Disable the xucRun service for all users? Administrator privileges are required to enable it again."
 	IDS_BROKER_STOP_UNAVAILABLE, "The service could not be reached for the stop request."
 	IDS_BROKER_STOP_IO_FAILED, "The stop request could not be transferred completely."
 	IDS_BROKER_STOP_INVALID_RESPONSE, "The service sent an invalid response to the stop request."

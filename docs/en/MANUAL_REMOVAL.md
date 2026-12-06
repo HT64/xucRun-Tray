@@ -156,7 +156,7 @@ automatically:
 - `%ProgramFiles%\xucRun\.xucRun-Tray-staging-<32 hexadecimal characters>`;
 - `%ProgramFiles%\xucRun\.xucRun-Tray-backup-<32 hexadecimal characters>`;
 - `%ProgramData%\xucRun-Tray-Installer-{GUID}` (a hyphenated GUID in braces);
-- `%TEMP%\xucRun-Tray-Installer.log` for the account that started the graphical installer.
+- `%TEMP%\xucRun-Tray-Installer.log` for the account that started the installer.
 
 Before deleting an individual staging, backup, or extraction directory:
 

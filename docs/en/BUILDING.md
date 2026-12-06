@@ -53,6 +53,7 @@ or an equivalently initialized Build Tools environment.
 For a release build, durably record the exact Visual Studio, MSBuild, MSVC, and Windows SDK
 versions used:
 
+```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass `
   -File .\New-BuildToolchainReport.ps1 `
   -ProjectPath .\xucRunTray\xucRunTray.vcxproj `

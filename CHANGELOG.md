@@ -5,6 +5,30 @@
 This changelog covers only changes relevant to users of xucRun Tray. Internal development and
 publication processes are not listed.
 
+## [0.9.2.1] - 2026-12-06
+
+### Added
+
+- With `/silent`, the installer supports an unattended installation without windows, as required
+  by package managers and scripts. It configures autostart for the eligible user of the active
+  Windows session; if there is no such user, it installs xucRun Tray without autostart. It reports
+  failures through the exit code and records them in a diagnostic log. It additionally registers
+  an uninstallation without dialogs, which also logs failures. With `/?`, `/help`, `-?`, `-h`, or
+  `--help`, it displays its parameters.
+- `xucRunTray /info` displays the broker protocol version, which determines compatibility with
+  xucRun.
+
+### Changed
+
+- The installer checks compatibility with xucRun Core by the broker protocol version instead of an
+  exactly matching product version. Compatible Core and Tray versions can therefore be updated
+  independently.
+- Uninstallation now requests the required administrator privileges itself through Windows UAC
+  when it is started without them.
+### Fixed
+
+- The installer displays error messages of a failed installation step with correct umlauts.
+
 ## [0.9.2.0] - 2026-12-04
 
 ### Changed
@@ -200,6 +224,7 @@ and xucRun Tray to this version is recommended.
 
 - This is the initial public release of xucRun Tray.
 
+[0.9.2.1]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.2.1
 [0.9.2.0]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.2.0
 [0.9.1.10]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.10
 [0.9.1.9]: https://github.com/HT64/xucRun-Tray/releases/tag/v0.9.1.9

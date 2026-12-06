@@ -4,23 +4,29 @@ Validates, installs, updates, or removes the xucRun Tray add-on.
 
 .DESCRIPTION
 In the Install parameter set, validates a Tray package manifest, hashes,
-versions, Authenticode signers, the installed xucRun version and broker
-authorization, and the selected local user. Unless ValidateOnly is specified,
+versions, Authenticode signers, the installed xucRun broker protocol and broker
+authorization, and, when UserSid is specified, the selected local user. Unless
+ValidateOnly is specified,
 it stages and revalidates the payload, stops installed Tray processes, backs
 up replaced files, installs the Tray executable, language resources, this
 installer, and the separately hash-checked LICENSE and NOTICE as
 Licenses\LICENSE-xucRun-Tray.txt and Licenses\NOTICE-xucRun-Tray.txt,
 removes legacy copies from the installation root, configures a per-user
-logon task, and writes a protected uninstall
+logon task when UserSid is specified, and writes a protected uninstall
 entry including the contract version required by local development refreshes.
+Without UserSid, no logon task is created or changed and logon tasks of
+earlier installations remain in place.
 Failed replacement is rolled back; previously running Tray instances
 are restarted where possible.
 
-In the Uninstall parameter set, it stops the installed Tray, removes all of
+In the Uninstall parameter set, it first requests administrator privileges
+through the Windows elevation prompt when it was started without them. It then
+stops the installed Tray, removes all of
 its logon tasks, files, and uninstall registration, but leaves xucRun Core,
 the broker, certificates, credentials, and approvals unchanged. Uninstall
-success or failure is shown to the interactive user; failures are also
-written to a protected diagnostic-log directory when possible.
+success or failure is shown to the interactive user unless NoSuccessDialog is
+specified; with and without that switch, a failure is also written to a
+protected diagnostic-log directory when possible.
 
 In the EnableAutostart and DisableAutostart parameter sets, it creates,
 repairs, or removes only the selected user's Tray logon task in an existing
@@ -34,9 +40,11 @@ must exist, must not be reparse points, and must satisfy the manifest and
 same-signer checks.
 
 .PARAMETER UserSid
-SID of the regular local Windows user whose Tray logon task is validated or
-created. Required for installation and validation; special profiles and SIDs
-without a local profile are rejected.
+SID of the regular local Windows user whose Tray logon task is validated,
+created, or removed. Required for EnableAutostart and DisableAutostart and
+optional for installation and validation: when omitted there, the Tray is
+installed or validated without configuring autostart. An empty value, special
+profiles, and SIDs without a local profile are rejected.
 
 .PARAMETER ValidateOnly
 Performs all package, installed-Core, broker-binding, signature, and user
@@ -47,6 +55,19 @@ false and is valid only in the Install parameter set.
 Selects removal instead of installation. This mandatory switch for the
 Uninstall parameter set cannot be combined with PackageDirectory, UserSid,
 or ValidateOnly.
+
+.PARAMETER NoSuccessDialog
+Suppresses uninstall success and failure dialogs for unattended removal.
+This switch belongs only to the Uninstall parameter set; failures still
+terminate, are written to the caller, and are recorded in the diagnostic log
+when possible.
+
+.PARAMETER NoElevation
+Fails instead of requesting administrator privileges when uninstallation is
+started without them. Without this switch, such a run starts the same
+PowerShell host and this script again through the Windows elevation prompt,
+waits for it, and returns its exit code; that elevated run receives this
+switch. It belongs only to the Uninstall parameter set.
 
 .PARAMETER EnableAutostart
 Creates or repairs the selected user's non-elevated Tray logon task in an
@@ -64,9 +85,19 @@ Validates the package and target account without modifying the installed
 system.
 
 .EXAMPLE
+.\Install-xucRunTray.ps1 -PackageDirectory 'C:\Packages\xucRun-Tray'
+
+Installs or updates the Tray without creating or changing a logon task.
+
+.EXAMPLE
 .\Install-xucRunTray.ps1 -Uninstall
 
 Removes only the Tray add-on and its autostart tasks.
+
+.EXAMPLE
+.\Install-xucRunTray.ps1 -Uninstall -NoSuccessDialog
+
+Removes the Tray add-on without displaying dialogs.
 
 .EXAMPLE
 .\Install-xucRunTray.ps1 -EnableAutostart `
@@ -84,7 +115,7 @@ Removes only the selected user's Tray logon task.
 Requires elevated 64-bit Windows PowerShell 5.1 or a stable, machine-wide
 registered 64-bit PowerShell installation from version 7 onward on Windows. A PowerShell package
 installed from the Microsoft Store for a single account is rejected. Installation requires a
-supported xucRun installation in Program Files, matching product versions,
+supported xucRun installation in Program Files, a matching broker protocol,
 trusted same-publisher signatures, an intact broker authorization, and
 permission to modify Program Files, HKLM, processes, and Task Scheduler.
 Security checks reject reparse points and mismatched hashes or signers.
@@ -92,7 +123,10 @@ The uninstall entry and elevated autostart maintenance use the PowerShell host
 selected during installation.
 Installation changes Tray files, scheduled tasks, and the Tray uninstall
 key; removal deletes those resources and may create a diagnostic log under
-ProgramData. Normal completion returns 0 when run with powershell.exe -File.
+ProgramData. Removal started without administrator privileges requests them
+through the Windows elevation prompt unless NoElevation is specified; a
+declined request changes nothing and is a terminating error. Normal completion
+returns 0 when run with powershell.exe -File.
 Validation, authorization, file, registry, task, or rollback failures are
 terminating errors and produce a nonzero process exit code; immediate Tray
 restart failure is reported as a warning and does not fail installation.
@@ -101,14 +135,19 @@ restart failure is reported as a warning and does not fail installation.
 param(
     [Parameter(Mandatory, ParameterSetName = 'Install')]
     [string]$PackageDirectory,
-    [Parameter(Mandatory, ParameterSetName = 'Install')]
+    [Parameter(ParameterSetName = 'Install')]
     [Parameter(Mandatory, ParameterSetName = 'EnableAutostart')]
     [Parameter(Mandatory, ParameterSetName = 'DisableAutostart')]
+    [ValidateNotNullOrEmpty()]
     [string]$UserSid,
     [Parameter(ParameterSetName = 'Install')]
     [switch]$ValidateOnly,
     [Parameter(Mandatory, ParameterSetName = 'Uninstall')]
     [switch]$Uninstall,
+    [Parameter(ParameterSetName = 'Uninstall')]
+    [switch]$NoSuccessDialog,
+    [Parameter(ParameterSetName = 'Uninstall')]
+    [switch]$NoElevation,
     [Parameter(Mandatory, ParameterSetName = 'EnableAutostart')]
     [switch]$EnableAutostart,
     [Parameter(Mandatory, ParameterSetName = 'DisableAutostart')]
@@ -130,13 +169,14 @@ $installDirectory = Join-Path $programFiles 'xucRun'
 $languageDirectory = Join-Path $installDirectory 'Languages'
 $legalDirectory = Join-Path $installDirectory 'Licenses'
 $installedCore = Join-Path $installDirectory 'xucRun.exe'
+$installedBroker = Join-Path $installDirectory 'xucRunBroker.exe'
 $installedTray = Join-Path $installDirectory 'xucRunTray.exe'
 $installedInstaller = Join-Path $installDirectory 'Install-xucRunTray.ps1'
 $trayLanguageFiles = @('xucRunTray.de-DE.dll', 'xucRunTray.en-US.dll')
 $taskPath = '\xucRun\'
 $taskPrefix = 'BrokerStatus-'
-# Contract 6 includes selected-PowerShell metadata introduced for 0.9.1.11.
-$installationContractVersion = 6
+# Contract 7 includes unattended uninstall registration.
+$installationContractVersion = 7
 $uninstallSubKey =
     'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\xucRun Tray'
 $uninstallPath = 'HKLM:\' + $uninstallSubKey
@@ -193,6 +233,25 @@ function Assert-SupportedPowerShell {
             '(^|,\s*)O=Microsoft Corporation(,|$)') {
         throw "The PowerShell host does not have a valid Microsoft signature: $hostPath"
     }
+}
+
+function Get-BrokerProtocolVersion {
+    param([Parameter(Mandatory)][string]$Path)
+
+    $output = @(& $Path /version 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        throw "The broker protocol version could not be read from '$Path' " +
+            "(exit code $LASTEXITCODE): $($output -join ' ')"
+    }
+    $text = ($output -join "`n").Trim()
+    if ($text -notmatch '^xucRunBroker protocol ([1-9]\d*)$') {
+        throw "The broker returned an invalid protocol version: $text"
+    }
+    [uint32]$protocolVersion = 0
+    if (-not [uint32]::TryParse($Matches[1], [ref]$protocolVersion)) {
+        throw "The broker returned an unsupported protocol version: $($Matches[1])"
+    }
+    return $protocolVersion
 }
 
 function Assert-RequiredPowerShellCapabilities {
@@ -346,12 +405,57 @@ function Get-RegisteredPowerShellHostPaths {
     return @($paths | Select-Object -Unique)
 }
 
-function Assert-Administrator {
+function Test-Administrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
-    if (-not $principal.IsInRole(
-        [Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw 'Administrator rights are required to install or remove xucRun Tray.'
+    return $principal.IsInRole(
+        [Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Assert-Administrator {
+    if (-not (Test-Administrator)) {
+        throw 'Administrator privileges are required to install or remove xucRun Tray.'
+    }
+}
+
+function Invoke-ElevatedUninstall {
+    # Package managers start the registered uninstall command without
+    # elevation. The same PowerShell host then runs this script again through
+    # the Windows elevation prompt, and that run validates itself as usual
+    # before it changes anything. NoElevation keeps that run from asking again.
+    $arguments = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass ' +
+        '-File "' + $PSCommandPath + '" -Uninstall -NoElevation'
+    if ($NoSuccessDialog) {
+        $arguments += ' -NoSuccessDialog'
+    }
+    $startInfo = [Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = [IO.Path]::GetFullPath((Get-Process -Id $PID).Path)
+    $startInfo.Arguments = $arguments
+    $startInfo.WorkingDirectory = [Environment]::GetFolderPath(
+        [Environment+SpecialFolder]::System)
+    $startInfo.UseShellExecute = $true
+    $startInfo.Verb = 'runas'
+    $startInfo.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
+    try {
+        $process = [Diagnostics.Process]::Start($startInfo)
+    }
+    catch {
+        $startError = $_.Exception.GetBaseException()
+        if ($startError -is [ComponentModel.Win32Exception] -and
+            $startError.NativeErrorCode -eq 1223) {
+            throw 'The Windows request for administrator privileges was declined. Nothing was changed.'
+        }
+        throw
+    }
+    if (-not $process) {
+        throw 'The elevated uninstallation could not be started.'
+    }
+    try {
+        $process.WaitForExit()
+        return $process.ExitCode
+    }
+    finally {
+        $process.Dispose()
     }
 }
 
@@ -934,24 +1038,33 @@ if ($EnableAutostart -or $DisableAutostart) {
 }
 
 if ($Uninstall) {
+    if (-not $NoElevation -and -not (Test-Administrator)) {
+        exit (Invoke-ElevatedUninstall)
+    }
     try {
         Assert-SupportedPowerShell
         Assert-Administrator
         Remove-Tray
-        Show-TrayUninstallSuccess
+        if (-not $NoSuccessDialog) {
+            Show-TrayUninstallSuccess
+        }
     }
     catch {
         $uninstallError = $_
         $logPath = $null
         $logError = $null
         try {
-            $logPath = Write-TrayUninstallDiagnostic -ErrorRecord $uninstallError
+            $logPath =
+                Write-TrayUninstallDiagnostic -ErrorRecord $uninstallError
         }
         catch {
             $logError = $_.Exception.Message
         }
-        Show-TrayUninstallFailure -Details $uninstallError.Exception.Message `
-            -LogPath $logPath -LogError $logError
+        if (-not $NoSuccessDialog) {
+            Show-TrayUninstallFailure `
+                -Details $uninstallError.Exception.Message `
+                -LogPath $logPath -LogError $logError
+        }
         throw
     }
     return
@@ -967,7 +1080,11 @@ if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
     throw "Tray package manifest is missing: $manifestPath"
 }
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-if ($manifest.schemaVersion -ne 2 -or $manifest.component -ne 'xucRun-Tray' -or
+[uint32]$manifestProtocolVersion = 0
+if ($manifest.schemaVersion -ne 3 -or $manifest.component -ne 'xucRun-Tray' -or
+    -not [uint32]::TryParse(
+        [string]$manifest.protocolVersion, [ref]$manifestProtocolVersion) -or
+    $manifestProtocolVersion -eq 0 -or
     $manifest.signingPolicy -ne 'same-as-installed-core') {
     throw 'The Tray package manifest is unsupported.'
 }
@@ -996,10 +1113,6 @@ if ((Test-Path -LiteralPath $installedTray -PathType Leaf) -and
         'Use the installer that manages the existing installation.'
 }
 $coreVersion = (Get-Item -LiteralPath $installedCore).VersionInfo.ProductVersion
-if ($coreVersion -ne $manifest.requiredCoreProductVersion) {
-    throw "Tray version $($manifest.productVersion) requires xucRun " +
-        "$($manifest.requiredCoreProductVersion); installed version is $coreVersion."
-}
 $expectedSigner = Get-ValidSignerHash -Path $installedCore
 $parameters = Get-Item -LiteralPath $coreParametersPath
 $registeredClientPath = [string]$parameters.GetValue(
@@ -1012,6 +1125,16 @@ if (-not [string]::Equals(
     $registeredSigner -isnot [byte[]] -or
     [Convert]::ToBase64String($registeredSigner) -ne $expectedSigner) {
     throw 'The installed xucRun broker authorization does not match xucRun.exe.'
+}
+$brokerSigner = Get-ValidSignerHash -Path $installedBroker
+if ($brokerSigner -ne $expectedSigner) {
+    throw 'The installed broker signer does not match xucRun.exe.'
+}
+$installedProtocolVersion = Get-BrokerProtocolVersion -Path $installedBroker
+if ($installedProtocolVersion -ne $manifestProtocolVersion) {
+    throw "Tray version $($manifest.productVersion) requires broker protocol " +
+        "$($manifest.protocolVersion); installed xucRun $coreVersion provides protocol " +
+        "$installedProtocolVersion."
 }
 $payload = @(
     @{ Relative = 'xucRunTray.exe'; Destination = $installedTray },
@@ -1063,9 +1186,17 @@ foreach ($file in $payload) {
         throw "Tray package signer does not match the installed xucRun: $($file.Relative)"
     }
 }
-Assert-SelectableUser -Sid $UserSid
+if ($UserSid) {
+    Assert-SelectableUser -Sid $UserSid
+}
+$autostartSummary = if ($UserSid) {
+    "for SID $UserSid"
+}
+else {
+    'without configuring autostart'
+}
 if ($ValidateOnly) {
-    Write-Host "xucRun Tray package validation passed for xucRun $coreVersion and SID $UserSid."
+    Write-Host "xucRun Tray package validation passed for xucRun $coreVersion $autostartSummary."
     return
 }
 
@@ -1073,7 +1204,7 @@ $staging = Join-Path $programFiles (
     '.xucRun-Tray-staging-' + [Guid]::NewGuid().ToString('N'))
 $backup = Join-Path $programFiles (
     '.xucRun-Tray-backup-' + [Guid]::NewGuid().ToString('N'))
-$startDisposition = 'Deferred'
+$startDisposition = if ($UserSid) { 'Deferred' } else { 'NotConfigured' }
 New-Item -ItemType Directory -Path $staging | Out-Null
 Assert-NotReparsePoint -Path $staging
 try {
@@ -1141,7 +1272,9 @@ try {
                 Remove-Item -LiteralPath $legacyPath -Force
             }
         }
-        Set-StatusTask -Sid $UserSid
+        if ($UserSid) {
+            Set-StatusTask -Sid $UserSid
+        }
 
         New-Item -Path $uninstallPath -Force | Out-Null
         Set-TrayUninstallRegistryAcl
@@ -1152,6 +1285,8 @@ try {
             -PropertyType String -Value 'xucRun Tray' -Force | Out-Null
         New-ItemProperty -Path $uninstallPath -Name DisplayVersion `
             -PropertyType String -Value $manifest.productVersion -Force | Out-Null
+        New-ItemProperty -Path $uninstallPath -Name BrokerProtocolVersion `
+            -PropertyType DWord -Value $manifestProtocolVersion -Force | Out-Null
         New-ItemProperty -Path $uninstallPath -Name InstallDate `
             -PropertyType String -Value (Get-Date -Format 'yyyyMMdd') -Force |
             Out-Null
@@ -1183,11 +1318,18 @@ try {
                 '"' + $selectedPowerShell + '" -NoProfile -WindowStyle Hidden ' +
                 '-ExecutionPolicy Bypass -File "' +
                 $installedInstaller + '" -Uninstall') -Force | Out-Null
+        New-ItemProperty -Path $uninstallPath -Name QuietUninstallString `
+            -PropertyType String -Value (
+                '"' + $selectedPowerShell + '" -NoProfile -WindowStyle Hidden ' +
+                '-ExecutionPolicy Bypass -File "' +
+                $installedInstaller + '" -Uninstall -NoSuccessDialog') -Force |
+            Out-Null
         New-ItemProperty -Path $uninstallPath -Name NoModify `
             -PropertyType DWord -Value 1 -Force | Out-Null
         New-ItemProperty -Path $uninstallPath -Name NoRepair `
             -PropertyType DWord -Value 1 -Force | Out-Null
-        foreach ($sid in @($runningTrayUserSids + $UserSid | Sort-Object -Unique)) {
+        foreach ($sid in @($runningTrayUserSids + $UserSid | Where-Object { $_ } |
+            Sort-Object -Unique)) {
             $disposition = Start-StatusTaskIfUserLoggedOn -Sid $sid
             if ($sid -eq $UserSid) {
                 $startDisposition = $disposition
@@ -1232,5 +1374,5 @@ finally {
         -ErrorAction SilentlyContinue
 }
 
-Write-Host "xucRun Tray $($manifest.productVersion) installed for SID $UserSid."
+Write-Host "xucRun Tray $($manifest.productVersion) installed $autostartSummary."
 Write-Host "XUCRUN_TRAY_START_DISPOSITION=$startDisposition"

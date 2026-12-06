@@ -2,10 +2,12 @@
 // Approach: Writes embedded resources to a secured temporary directory, launches PowerShell, and cleans up.
 #include <Windows.h>
 #include <ShlObj.h>
+#include <shellapi.h>
 #include <sddl.h>
 
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -102,22 +104,24 @@ namespace
     DWORD RunInstaller(
         const std::filesystem::path& packageDirectory,
         const std::filesystem::path& installerPath,
-        const std::filesystem::path& diagnosticLogPath)
+        const std::filesystem::path& diagnosticLogPath,
+        bool silent)
     {
         const std::filesystem::path powershell =
-            xucrun::powershell_host::Select(L"xucRun Tray Installer", true);
+            xucrun::powershell_host::Select(L"xucRun Tray Installer", !silent);
         if (powershell.empty())
             return ERROR_INSTALL_USEREXIT;
         const std::filesystem::path script = packageDirectory / L"Installer-Gui.ps1";
+        std::vector<std::wstring> arguments = {
+            L"-PackageDirectory", packageDirectory.wstring(),
+            L"-InstallerPath", installerPath.wstring(),
+            L"-DiagnosticLogPath", diagnosticLogPath.wstring(),
+            L"-PowerShellPath", powershell.wstring()
+        };
+        if (silent)
+            arguments.emplace_back(L"-Silent");
         return xucrun::powershell_host::RunScript(
-            powershell, script,
-            {
-                L"-PackageDirectory", packageDirectory.wstring(),
-                L"-InstallerPath", installerPath.wstring(),
-                L"-DiagnosticLogPath", diagnosticLogPath.wstring(),
-                L"-PowerShellPath", powershell.wstring()
-            },
-            packageDirectory);
+            powershell, script, arguments, packageDirectory);
     }
 
     std::filesystem::path GetDiagnosticLogPath()
@@ -140,16 +144,91 @@ namespace
         std::filesystem::remove_all(directory, error);
         return error ? GetLastErrorMessage(static_cast<DWORD>(error.value())) : L"";
     }
+
+    bool IsHelpArgument(const wchar_t* argument)
+    {
+        for (const wchar_t* name : { L"/?", L"/help", L"-?", L"-h", L"--help" })
+        {
+            if (_wcsicmp(argument, name) == 0)
+                return true;
+        }
+        return false;
+    }
+
+    void ShowHelp()
+    {
+        xucrun::powershell_host::ShowInformation(
+            L"xucRun Tray Installer",
+            {
+                L"Aufrufparameter des xucRun-Tray-Installers",
+                L"Ohne Parameter\n"
+                L"Startet die grafische Installation.\n\n"
+                L"/silent\n"
+                L"Installiert oder aktualisiert xucRun Tray ohne Fenster und richtet "
+                L"den Autostart für den Benutzer der aktiven Windows-Sitzung ein. "
+                L"Lässt sich kein geeigneter Benutzer dieser Sitzung bestimmen, wird "
+                L"xucRun Tray ohne Autostart installiert. Der Aufruf bestätigt die "
+                L"mitgelieferten Lizenzbedingungen und Sicherheitsinformationen.\n\n"
+                L"/?, /help, -?, -h oder --help\n"
+                L"Zeigt diese Hilfe an.\n\n"
+                L"Deinstallation\n"
+                L"xucRun Tray wird über seinen eigenen Eintrag unter „Installierte "
+                L"Apps“ in Windows deinstalliert. Der Installer hat dafür keinen "
+                L"Parameter.\n\n"
+                L"Exitcode 0 bedeutet Erfolg. Jeder andere Wert bedeutet einen "
+                L"Fehler oder Abbruch."
+            },
+            {
+                L"Parameters of the xucRun Tray installer",
+                L"No parameter\n"
+                L"Starts the graphical installation.\n\n"
+                L"/silent\n"
+                L"Installs or updates xucRun Tray without windows and configures "
+                L"autostart for the user of the active Windows session. If no "
+                L"eligible user of that session can be determined, xucRun Tray is "
+                L"installed without autostart. "
+                L"Using this parameter acknowledges the bundled license terms and "
+                L"security information.\n\n"
+                L"/?, /help, -?, -h, or --help\n"
+                L"Shows this help.\n\n"
+                L"Uninstalling\n"
+                L"xucRun Tray is uninstalled through its own entry under \"Installed "
+                L"apps\" in Windows. The installer has no parameter for this.\n\n"
+                L"Exit code 0 means success. Any other value means a failure or "
+                L"cancellation."
+            });
+    }
 }
 
-int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
+int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int)
 {
     // /DEPENDENTLOADFLAG covers the import table; this covers later run-time loads.
     if (!SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32))
         return ERROR_INSTALL_FAILURE;
     std::filesystem::path temporaryDirectory;
+    bool silent = false;
     try
     {
+        if (commandLine && *commandLine)
+        {
+            int argumentCount = 0;
+            wchar_t** arguments =
+                CommandLineToArgvW(GetCommandLineW(), &argumentCount);
+            if (!arguments)
+                throw std::system_error(GetLastError(), std::system_category());
+            const bool oneArgument = argumentCount == 2;
+            const bool help = oneArgument && IsHelpArgument(arguments[1]);
+            silent = oneArgument && _wcsicmp(arguments[1], L"/silent") == 0;
+            LocalFree(arguments);
+            if (help)
+            {
+                ShowHelp();
+                return ERROR_SUCCESS;
+            }
+            if (!silent)
+                return ERROR_INVALID_PARAMETER;
+        }
+
         wchar_t installerPath[32768] = {};
         const DWORD length = GetModuleFileNameW(
             nullptr, installerPath, ARRAYSIZE(installerPath));
@@ -175,8 +254,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
         std::error_code logCleanupError;
         std::filesystem::remove(diagnosticLogPath, logCleanupError);
         const DWORD exitCode = RunInstaller(
-            temporaryDirectory, installerPath, diagnosticLogPath);
-        if (exitCode != ERROR_SUCCESS && exitCode != ERROR_INSTALL_USEREXIT)
+            temporaryDirectory, installerPath, diagnosticLogPath, silent);
+        if (!silent && exitCode != ERROR_SUCCESS &&
+            exitCode != ERROR_INSTALL_USEREXIT)
         {
             const std::wstring message =
                 L"xucRun Tray Installer ended unexpectedly.\n\nExit code: " +
@@ -188,6 +268,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
         const std::wstring cleanupWarning = RemoveTemporaryDirectory(temporaryDirectory);
         if (!cleanupWarning.empty())
         {
+            if (silent)
+                return ERROR_INSTALL_FAILURE;
             MessageBoxW(nullptr, cleanupWarning.c_str(), L"xucRun Tray Installer",
                 MB_OK | MB_ICONWARNING);
         }
@@ -201,8 +283,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
         const std::wstring cleanupWarning = RemoveTemporaryDirectory(temporaryDirectory);
         if (!cleanupWarning.empty())
             message += L"\n\n" + cleanupWarning;
-        MessageBoxW(nullptr, message.c_str(), L"xucRun Tray Installer",
-            MB_OK | MB_ICONERROR);
+        if (!silent)
+        {
+            MessageBoxW(nullptr, message.c_str(), L"xucRun Tray Installer",
+                MB_OK | MB_ICONERROR);
+        }
         return ERROR_INSTALL_FAILURE;
     }
 }

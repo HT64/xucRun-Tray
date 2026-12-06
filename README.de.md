@@ -56,7 +56,7 @@ keine zusätzlichen Anmeldedaten, Freigaben oder Berechtigungen für den Brokerd
 xucRun Tray unterstützt Windows 10 und Windows 11 auf x64-Systemen. Es benötigt:
 
 - ein installiertes, unterstütztes xucRun;
-- derzeit exakt dieselbe vierteilige Produktversion wie xucRun;
+- dieselbe Broker-Protokollversion wie das installierte xucRun;
 - eine Signatur mit demselben gültigen lokalen xucRun-Signaturzertifikat wie das installierte
   xucRun;
 - ein vorhandenes lokales Windows-Benutzerprofil für den Autostart von xucRun Tray.
@@ -75,7 +75,7 @@ unbeaufsichtigte Rechteerhöhung, zentrale Rechteverwaltung oder Systeme mit erh
 
 ## Installation
 
-1. Zuerst die exakt passende xucRun-Version installieren.
+1. Zuerst xucRun installieren; der Tray-Installer prüft, ob es zum Tray-Release passt.
 2. Tray-Installer und `SHA256SUMS.txt` aus demselben
    [xucRun-Tray-Release](https://github.com/HT64/xucRun-Tray/releases) herunterladen.
 3. Optional die SHA-256-Prüfsumme vergleichen und den Installer bei einer Abweichung nicht
@@ -85,16 +85,16 @@ unbeaufsichtigte Rechteerhöhung, zentrale Rechteverwaltung oder Systeme mit erh
 
 Die [Installationsanleitung](docs/de/INSTALLATION.md) beschreibt unterstützte
 PowerShell-Installationen und deren Auswahl sowie Paketinhalt und -prüfung, lokale Signierung,
-grafische Installation, Reparatur, Aktualisierung und Deinstallation. Ist die normale
-Deinstallation nicht verfügbar, gilt die Anleitung zur
+grafische und unbeaufsichtigte Installation, Reparatur, Aktualisierung und
+Deinstallation. Ist die normale Deinstallation nicht verfügbar, gilt die Anleitung zur
 [manuellen Entfernung](docs/de/MANUAL_REMOVAL.md).
 
 ## Schnellstart
 
 Ist der gewählte Benutzer aktuell angemeldet, startet der Installer xucRun Tray sofort über die
 Benutzeraufgabe ohne erhöhte Rechte. Andernfalls startet xucRun Tray bei der nächsten
-Windows-Anmeldung dieses Benutzers. Für einen manuellen Start öffne eine Eingabeaufforderung und
-führe aus:
+Windows-Anmeldung dieses Benutzers. Für einen manuellen Start öffnen Sie eine Eingabeaufforderung
+und führen Sie aus:
 
 ```cmd
 "C:\Program Files\xucRun\xucRunTray.exe"
@@ -104,9 +104,10 @@ Das Beispiel nimmt den Windows-Standardpfad an. Bei einer abweichenden Installat
 tatsächliche absolute Pfad zu `xucRunTray.exe` verwendet werden; der Aufruf sollte den Pfad nicht
 über eine Umgebungsvariable oder `PATH` bestimmen.
 
-In derselben Benutzersitzung läuft nur eine Tray-Instanz. Bewege den Mauszeiger über das Symbol im
-Benachrichtigungsbereich der Windows-Taskleiste neben der Uhr, um Benutzer-, Brokerdienst-,
-Kommunikations- und Erhöhungsstatus zu sehen. Ein Rechtsklick öffnet das Verwaltungsmenü.
+In derselben Benutzersitzung läuft nur eine Tray-Instanz. Bewegen Sie den Mauszeiger über das
+Symbol im Benachrichtigungsbereich der Windows-Taskleiste neben der Uhr, um Benutzer-,
+Brokerdienst-, Kommunikations- und Erhöhungsstatus zu sehen. Ein Rechtsklick öffnet das
+Verwaltungsmenü.
 
 Die Farbe des Symbols fasst den aktuellen Zustand zusammen:
 
@@ -236,7 +237,8 @@ Autostart vollständig gültig und aktiviert ist, mit `1`, wenn er fehlt, deakti
 konfiguriert ist, und mit `2`, wenn der Zustand nicht zuverlässig ermittelt werden konnte. `/info`
 zeigt ausschließlich Informationen über Tray-Programm und -Installation. Die gemeinsamen
 Programm-, Signatur-, Konto- und Konfigurationsbereiche stammen aus derselben Implementierung wie
-bei `xucRun /info` und nennen Version, Copyright, Lizenz unter der Apache License 2.0,
+bei `xucRun /info` und nennen Version, Broker-Protokollversion, Copyright, Lizenz unter der
+Apache License 2.0,
 Pfad, Architektur, wirksame Sprache und
 geladene Sprach-DLL, Signierzertifikat, Konto, SID, Rechteerhöhung, Konfigurationsdatei und
 Client-Protokollierung. Der gemeinsame Konfigurationsabschnitt nennt außerdem das öffentliche
@@ -252,9 +254,9 @@ direkt in der laufenden Tray-Instanz. Andere Aufrufparameter werden mit einer Fe
 
 ## Sicherheitshinweise
 
-Installieren Sie zuerst die passende xucRun-Version und danach xucRun Tray ausschließlich mit dem
-Tray-Installer. Der Installer prüft die vorhandene xucRun-Installation, die Produktversion und das
-Signaturzertifikat. Kopieren Sie die Programmdateien nicht manuell.
+Installieren Sie zuerst eine kompatible xucRun-Version und danach xucRun Tray ausschließlich mit
+dem Tray-Installer. Der Installer prüft die vorhandene xucRun-Installation, das Brokerprotokoll und
+das Signaturzertifikat. Kopieren Sie die Programmdateien nicht manuell.
 
 xucRun Tray:
 
@@ -298,22 +300,27 @@ speichert keine benutzerdefinierte Ansicht und löscht oder konfiguriert keine E
 
 - **Das Symbol von xucRun Tray erscheint nicht:** Prüfen Sie, ob sich der gewählte Benutzer nach
   der Installation angemeldet hat und ob `\xucRun\BrokerStatus-<SID>` in der Aufgabenplanung
-  vorhanden ist.
-- **Der Installer lehnt xucRun ab:** Prüfen Sie die exakten vierteiligen Versionen, die
-  unterstützte xucRun-Installation und den registrierten xucRun-Installationspfad.
+  vorhanden ist. Fehlt die Aufgabe, ist für dieses Konto kein Autostart eingerichtet, etwa nach
+  einer unbeaufsichtigten Installation ohne angemeldeten Benutzer oder nach dem Deaktivieren über
+  das Menü. Starten Sie xucRun Tray dann wie unter [Schnellstart](#schnellstart) beschrieben
+  manuell und aktivieren Sie bei Bedarf den Start bei Windows-Anmeldung über das Menü.
+- **Der Installer lehnt xucRun ab:** Die Meldung nennt den Grund. Verwendet das installierte
+  xucRun ein anderes Brokerprotokoll, aktualisieren Sie xucRun und xucRun Tray auf die jeweils
+  aktuelle Version. Prüfen Sie andernfalls die unterstützte xucRun-Installation und den
+  registrierten xucRun-Installationspfad.
 - **Die Signierung schlägt fehl:** Bei einem mit rechnerlokalem Zertifikat signierten xucRun muss
   dessen bereits vorhandener nicht exportierbarer privater Schlüssel auf diesem Rechner verfügbar
   bleiben. Der Installer lehnt Pakete ab, deren Tray-Dateien nur teilweise oder nicht einheitlich
   signiert sind.
 - **Die Kommunikation wird als gestört angezeigt:** Prüfen Sie den Brokerdienst und führen Sie
   über das Tray-Menü oder mit `xucRun /audit` die xucRun-Sicherheitsdiagnose aus. Die Diagnose
-  prüft die installierten Tray-Dateien und Signaturen, die Deinstallationsregistrierung und die
-  benutzerbezogenen Autostartaufgaben.
+  prüft die installierten Tray-Dateien und Signaturen, die Deinstallationsregistrierung und
+  vorhandene benutzerbezogene Autostartaufgaben.
 - **Menüaktionen sind nicht verfügbar:** Der Brokerdienst kann beendet, die Kommunikation kann
   gestört oder das aktuelle Konto nicht ausreichend berechtigt sein.
-- **xucRun Tray startet nach manuellem Kopieren nicht:** Verwenden Sie den Installer. Version,
-  geschützter Installationspfad, Signaturzertifikat, Sprachressourcen und Anmeldeaufgabe gehören
-  zur unterstützten Installation.
+- **xucRun Tray startet nach manuellem Kopieren nicht:** Verwenden Sie den Installer.
+  Brokerprotokoll, geschützter Installationspfad, Signaturzertifikat, Sprachressourcen und
+  Anmeldeaufgabe gehören zur unterstützten Installation.
 
 ## Projekt unterstützen
 

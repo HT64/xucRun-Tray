@@ -276,7 +276,7 @@ function Assert-Administrator {
     $principal = [Security.Principal.WindowsPrincipal]::new($identity)
     if (-not $principal.IsInRole(
         [Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw 'Administrator rights are required to use the installed xucRun signing key.'
+        throw 'Administrator privileges are required to use the installed xucRun signing key.'
     }
 }
 
