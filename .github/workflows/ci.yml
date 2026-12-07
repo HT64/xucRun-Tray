@@ -1,14 +1,22 @@
 # Purpose: Builds and packages public xucRun Tray against its pinned public xucRun revision.
-# Approach: Resolves Dependencies.json, checks out both repositories, then builds and tests x64 artifacts.
+# Approach: Skips documentation-only changes; otherwise resolves dependencies and builds and tests x64 artifacts.
 name: xucRun Tray CI
 
 on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '*.md'
+      - '**/*.md'
+      - 'docs/**'
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - '*.md'
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
